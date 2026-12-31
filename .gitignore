@@ -1,0 +1,12 @@
+/bin/
+/data/
+/workdirs/
+/secrets/
+.env
+.env.*
+!.env.example
+*.db
+*.db-wal
+*.db-shm
+*.pem
+issue-factory.yaml
