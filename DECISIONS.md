@@ -15,3 +15,4 @@
 | 11 | Cobra + Viper settings precedence matches `ai-receptionist-go`: flags > env > `.env` (unset vars only) > config file > defaults. | Consistent operator experience across Apex Nerd Labs Go services. |
 | 12 | Issue and PR text are wrapped in explicit `<untrusted_issue_data>` / `<untrusted_pr_data>` delimiters in prompts. | Reduces prompt-injection risk when processing untrusted issue bodies, comments, or PR diffs, including issues triggered via `factory:run`. |
 | 13 | Stdlib Prometheus text exposition (0.0.4) in `internal/metrics` and optional separate `metrics_listen_addr`. | Keeps dependencies small and allows `/metrics` to bind to localhost/internal network so it is never exposed through Cloudflare Tunnel. |
+| 14 | License the project under `AGPL-3.0-only`; `LICENSE` is the canonical FSF text and `NOTICE` names APEX Nerd Labs as copyright holder. | Matches `ai-receptionist-go`. issue-factory is original work, so no upstream attribution is needed. |

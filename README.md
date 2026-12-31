@@ -1,5 +1,7 @@
 # issue-factory
 
+Licensed under AGPL-3.0-only. See `LICENSE` and `NOTICE`.
+
 **issue-factory** is a self-hosted Go GitHub App service that turns GitHub issues into reviewed pull requests with a strict two-stage review gate: **AI review first (`ai-review`), then human review (`review-order`)** — always in that order.
 
 ## How It Works
@@ -56,3 +58,9 @@ go build -o bin/issue-factory ./cmd/issue-factory
 - [docs/deployment.md](docs/deployment.md) — Docker Compose deployment on `docker-pve` with Cloudflare Tunnel.
 - [docs/cost-controls.md](docs/cost-controls.md) — OpenRouter model pricing, hard caps, and Prometheus metrics.
 - [CONTRIBUTING.md](CONTRIBUTING.md) — Local workflow and conventions.
+
+## License
+
+Copyright 2026 APEX Nerd Labs.
+
+This project is licensed under the GNU Affero General Public License v3.0 only (SPDX-License-Identifier: `AGPL-3.0-only`). See [LICENSE](LICENSE) and [NOTICE](NOTICE).

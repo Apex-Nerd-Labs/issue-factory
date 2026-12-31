@@ -11,6 +11,7 @@ ARG VERSION=0.1.0
 RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w -X main.version=${VERSION}" -o /out/issue-factory ./cmd/issue-factory
 
 FROM debian:bookworm-slim
+LABEL org.opencontainers.image.licenses="AGPL-3.0-only"
 RUN apt-get update && apt-get install -y --no-install-recommends \
       ca-certificates \
       git \

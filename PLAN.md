@@ -26,3 +26,7 @@ Build `issue-factory`, a self-hosted Go GitHub App service that turns GitHub iss
 4. Implement `webhook`, `orchestrator`, and `cmd/issue-factory` CLI + end-to-end fake-flow integration test.
 5. Add Docker (`Dockerfile`, `compose.yml`), ruleset script (`scripts/apply-ruleset.sh`), and operator docs (`README.md`, `docs/github-app-setup.md`, `docs/ruleset.md`, `docs/deployment.md`, `docs/cost-controls.md`).
 6. Verify with `gofmt`, `go vet`, `go test -race ./...`, `go build ./...`, transfer to artimus `/Volumes/External/Projects/issue-factory`, run tests + `docker build`, and make clean local commits.
+
+## License
+
+Licensed under `AGPL-3.0-only` (copyright APEX Nerd Labs). See [LICENSE](LICENSE) and [NOTICE](NOTICE).

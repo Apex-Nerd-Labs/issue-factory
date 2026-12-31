@@ -12,3 +12,8 @@
 
 - [ ] `ai-review` check run passed on the latest commit
 - [ ] Human reviewer approved **after** `ai-review` completed (`review-order` check passed)
+
+## License and secrets
+
+- [ ] I agree that my contribution is licensed under the GNU Affero General Public License v3.0 only (`AGPL-3.0-only`), the license of this project. See `LICENSE` and `NOTICE`.
+- [ ] This PR contains no secrets, credentials, private keys, or `.env` files.

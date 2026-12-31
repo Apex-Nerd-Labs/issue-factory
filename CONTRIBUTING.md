@@ -23,3 +23,7 @@ go build ./cmd/issue-factory
 - Never commit secrets, real webhook tokens, or private keys.
 - Every pull request must pass `ai-review` before human review, enforced by the `review-order` required check.
 - Record non-trivial architectural choices in `DECISIONS.md`.
+
+## License
+
+This project is licensed under the GNU Affero General Public License v3.0 only (`AGPL-3.0-only`). See [LICENSE](LICENSE) and [NOTICE](NOTICE). By submitting a contribution, you agree that it is licensed under `AGPL-3.0-only`. Keep the copyright notice in `NOTICE`.
