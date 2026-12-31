@@ -1,0 +1,58 @@
+# issue-factory
+
+**issue-factory** is a self-hosted Go GitHub App service that turns GitHub issues into reviewed pull requests with a strict two-stage review gate: **AI review first (`ai-review`), then human review (`review-order`)** — always in that order.
+
+## How It Works
+
+1. **Trigger (two ways):**
+   - **`issues.opened`:** Automatically runs when an issue is opened by an author whose `author_association` is in the allowlist (default: `OWNER`, `MEMBER`, `COLLABORATOR`).
+   - **Private trigger label (`issues.labeled`, default `factory:run`):** Runs when a maintainer listed in `security.trigger_label_users` (default: `[cjbrown822]`) applies `factory:run` to any issue.
+     - Bypasses the `author_association` allowlist so you can triage a stranger's issue and trigger the factory manually (the issue text is still treated as untrusted input).
+     - If anyone *not* in `trigger_label_users` applies `factory:run`, the App ignores the trigger, removes the label via `DELETE`, logs the attempt, and optionally posts a short comment (`trigger_label_reject_comment: false` by default).
+     - Auto-created idempotently on enabled repos with color `#6f42c1` and description `"Only maintainers listed in issue-factory config can trigger"`.
+     - Idempotent: won't start a duplicate job if one is already queued/running or if an open factory PR already exists for the issue. Removing and re-adding the label re-runs after a failure.
+2. **Classify & Branch:** Maps labels (`bug` -> `fix`, `enhancement`/`feature` -> `feat`, `docs` -> `docs`) or title prefixes (`[Bug]`, `[Feature]`, `[Docs]`), defaulting to `chore`. Creates `<type>/<issue#>-<slug>` with collision suffixes (`-2`, `-3`, ...) and posts a live status comment on the issue.
+3. **Sandboxed Coding Agent:** Clones into an isolated per-job workspace and runs an OpenRouter tool-calling loop (`read_file`, `write_file`, `list_files`, `search_files`, `run_command`, `git_diff`, `finish`) with path-traversal and `.git` write guards, exact-argv command allowlists, scrubbed environment (zero secrets), and hard limits (`max_steps`, `max_tokens`, `max_cost_usd`, `wall_timeout`). The service layer commits, pushes, and opens the PR with `Closes #<N>`.
+4. **Strict AI-Then-Human Review Gate:**
+   - On `pull_request` (`opened`, `synchronize`, `reopened`), a separate review model reviews the diff, posts a PR review (`APPROVE` or `REQUEST_CHANGES` + inline comments), and reports the `ai-review` check run.
+   - Human reviewers (default: `cjbrown822`) are requested **only after** `ai-review` passes.
+   - A second required check, `review-order`, passes **only** when a human `APPROVED` review on the current `head_sha` has `submitted_at` strictly after (`>`) the latest passing `ai-review` `completed_at`.
+   - New commits dismiss stale approvals and re-run `ai-review`, resetting `review-order` until a fresh human approval lands.
+   - Optionally iterates on `REQUEST_CHANGES` up to `max_review_iterations` (default `2`).
+
+## Quickstart (Local Development)
+
+```bash
+cp .env.example .env
+cp issue-factory.example.yaml issue-factory.yaml
+
+# Run full unit & end-to-end test suite (all external APIs mocked)
+go test -race ./...
+
+# Build binary
+go build -o bin/issue-factory ./cmd/issue-factory
+
+# Validate config without printing secrets
+./bin/issue-factory config check --config issue-factory.yaml
+
+# Run server (webhook on :8080, internal Prometheus metrics on 127.0.0.1:9090)
+./bin/issue-factory serve --config issue-factory.yaml
+```
+
+## CLI Commands
+
+- `issue-factory serve` — Start webhook HTTP server, internal Prometheus metrics server, and durable SQLite worker pool.
+- `issue-factory config check` — Validate resolved configuration (flags > env > `.env` > YAML > defaults) without printing secrets.
+- `issue-factory jobs list [--status dead_letter] [--limit 50]` — Inspect durable jobs in SQLite.
+- `issue-factory jobs retry <job-id>` — Re-queue a dead-letter job.
+- `issue-factory completion [bash|zsh|fish|powershell]` — Generate shell completions.
+
+## Documentation
+
+- [PLAN.md](PLAN.md) — Architecture, package layout, and milestone design.
+- [DECISIONS.md](DECISIONS.md) — Architectural decisions and trade-offs.
+- [docs/github-app-setup.md](docs/github-app-setup.md) — GitHub App permissions, webhook events, and installation steps.
+- [docs/ruleset.md](docs/ruleset.md) — Enforcing `ai-review` and `review-order` with GitHub branch rulesets.
+- [docs/deployment.md](docs/deployment.md) — Docker Compose deployment on `docker-pve` with Cloudflare Tunnel.
+- [docs/cost-controls.md](docs/cost-controls.md) — OpenRouter model pricing, hard caps, and Prometheus metrics.
+- [CONTRIBUTING.md](CONTRIBUTING.md) — Local workflow and conventions.

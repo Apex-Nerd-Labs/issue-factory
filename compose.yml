@@ -1,0 +1,50 @@
+services:
+  issue-factory:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: issue-factory:local
+    container_name: issue-factory
+    restart: unless-stopped
+    environment:
+      ISSUE_FACTORY_LISTEN_ADDR: ":8080"
+      ISSUE_FACTORY_METRICS_LISTEN_ADDR: "0.0.0.0:9090"
+      ISSUE_FACTORY_DB_PATH: "/data/issue-factory.db"
+      ISSUE_FACTORY_WORKSPACE_DIR: "/workdirs"
+      GITHUB_APP_ID: "${GITHUB_APP_ID}"
+      GITHUB_APP_PRIVATE_KEY_FILE: "/run/secrets/github-app-private-key.pem"
+      GITHUB_WEBHOOK_SECRET_FILE: "/run/secrets/github-webhook-secret"
+      OPENROUTER_API_KEY_FILE: "/run/secrets/openrouter-api-key"
+    ports:
+      # Webhook port is intended for Cloudflare Tunnel on docker-pve (bind localhost only).
+      - "127.0.0.1:8080:8080"
+      # Prometheus metrics remain strictly internal (never exposed through the tunnel).
+      - "127.0.0.1:9090:9090"
+    volumes:
+      - ./issue-factory.yaml:/etc/issue-factory/issue-factory.yaml:ro
+      - issue_factory_data:/data
+      - issue_factory_workdirs:/workdirs
+      - ./secrets/github-app-private-key.pem:/run/secrets/github-app-private-key.pem:ro
+      - ./secrets/github-webhook-secret:/run/secrets/github-webhook-secret:ro
+      - ./secrets/openrouter-api-key:/run/secrets/openrouter-api-key:ro
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+
+  # Optional Cloudflare Tunnel sidecar (start with: docker compose --profile tunnel up -d)
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    container_name: issue-factory-cloudflared
+    profiles: ["tunnel"]
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: "${CLOUDFLARE_TUNNEL_TOKEN}"
+    depends_on:
+      issue-factory:
+        condition: service_healthy
+
+volumes:
+  issue_factory_data:
+  issue_factory_workdirs:
