@@ -24,6 +24,58 @@ go build ./cmd/issue-factory
 - Every pull request must pass `ai-review` before human review, enforced by the `review-order` required check.
 - Record non-trivial architectural choices in `DECISIONS.md`.
 
+## Git hooks
+
+Install the tools on macOS:
+
+~~~bash
+brew install pre-commit
+brew install --cask betterleaks/tap/betterleaks
+~~~
+
+On other systems, install pre-commit with `pipx install pre-commit`. Betterleaks can also be installed with `go install github.com/betterleaks/betterleaks/v2@v2.0.3` or from a [release](https://github.com/betterleaks/betterleaks/releases). The commit hook builds its own pinned copy of Betterleaks on first use; the local binary is useful for manual scans.
+
+Enable the hooks once per clone:
+
+~~~bash
+pre-commit install
+pre-commit install --hook-type pre-push
+~~~
+
+Commit normally after installing them. Git worktrees share Git hooks by default.
+
+| Hook | When | What it does |
+|---|---|---|
+| `betterleaks` | pre-commit | Scans staged changes for secrets and redacts findings in its output. Exit code 0 is clean. Findings exit with 1, and scanner errors use 1 or other nonzero codes. Any nonzero result blocks the commit. |
+| `trailing-whitespace`, `end-of-file-fixer` | pre-commit | Removes trailing whitespace and normalizes the end of files. Markdown hard line breaks are preserved. `LICENSE` and test fixture files are excluded from these two hooks. |
+| `check-yaml`, `check-merge-conflict`, `check-added-large-files` | pre-commit | Checks YAML syntax, leftover merge-conflict markers, and newly added files larger than 500 KB. |
+| `gofmt` | pre-commit | Fails if any Go file is not formatted. Fix with `gofmt -w <file>`. |
+| `go-mod-tidy` | pre-commit | Runs `go mod tidy -diff` and fails if `go.mod` or `go.sum` is out of date, without changing files. |
+| `go-vet`, `go-build`, `go-test` | pre-commit | Run `go vet ./...`, `go build ./...`, and `go test ./...`. |
+| `go-test-race` | pre-push | Runs `go test -race ./...`. |
+
+The commit-time Go hooks run when a commit changes Go files, `go.mod`, or `go.sum`. Run all commit hooks manually with `pre-commit run --all-files` and the race tests with `pre-commit run --hook-stage pre-push --all-files`.
+
+### False positives
+
+If Betterleaks reports a real secret, unstage and remove it. If the secret was ever committed or shared, rotate it.
+
+If a finding is a false positive, add or edit a top-level `filter` in `.betterleaks.toml`, matching both the exact file path and the exact value. Keep `[extend]` so the default rules remain active:
+
+~~~toml
+filter = '''
+(attributes["path"] ?? "") == "path/to/file_test.go"
+&& finding.secret == "synthetic-test-value"
+'''
+
+[extend]
+useDefault = true
+~~~
+
+Do not exclude whole directories. After creating the file, pass `args: ['--config', '.betterleaks.toml']` to the `betterleaks` hook in `.pre-commit-config.yaml`, and pass `--config .betterleaks.toml` to the Betterleaks step in `.github/workflows/ci.yml`.
+
+Betterleaks does not load this configuration automatically. Scan the repository history manually with `betterleaks git . --redact`.
+
 ## License
 
 This project is licensed under the GNU Affero General Public License v3.0 only (`AGPL-3.0-only`). See [LICENSE](LICENSE) and [NOTICE](NOTICE). By submitting a contribution, you agree that it is licensed under `AGPL-3.0-only`. Keep the copyright notice in `NOTICE`.
