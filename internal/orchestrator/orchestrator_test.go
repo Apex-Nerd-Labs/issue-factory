@@ -298,6 +298,7 @@ func makeBareRepo(t *testing.T) string {
 	run := func(dir string, args ...string) {
 		cmd := exec.Command("git", args...)
 		cmd.Dir = dir
+		cmd.Env = gitEnv()
 		if out, err := cmd.CombinedOutput(); err != nil {
 			t.Fatalf("git %v: %s: %v", args, string(out), err)
 		}
@@ -611,4 +612,24 @@ func latestCheck(runs []github.CheckRun, name string) *github.CheckRun {
 		}
 	}
 	return nil
+}
+
+// gitEnv returns the process environment without the repository variables Git
+// sets while a hook runs (GIT_DIR, GIT_WORK_TREE, GIT_INDEX_FILE, and similar).
+// Without this, git commands in these tests operate on the repository being
+// committed instead of the temporary repositories created by the test.
+func gitEnv() []string {
+	var env []string
+	for _, e := range os.Environ() {
+		key, _, _ := strings.Cut(e, "=")
+		switch key {
+		case "GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR", "GIT_OBJECT_DIRECTORY", "GIT_PREFIX", "GIT_CONFIG", "GIT_CONFIG_COUNT", "GIT_CONFIG_PARAMETERS":
+			continue
+		}
+		if strings.HasPrefix(key, "GIT_CONFIG_KEY_") || strings.HasPrefix(key, "GIT_CONFIG_VALUE_") {
+			continue
+		}
+		env = append(env, e)
+	}
+	return env
 }

@@ -57,6 +57,9 @@ func TestWorkspaceCloneCommitPush(t *testing.T) {
 	mustRun := func(dir string, name string, args ...string) {
 		t.Helper()
 		cmd := exec.Command(name, args...)
+		if name == "git" {
+			cmd.Env = gitEnv()
+		}
 		cmd.Dir = dir
 		out, err := cmd.CombinedOutput()
 		if err != nil {
@@ -104,4 +107,24 @@ func TestWorkspaceCloneCommitPush(t *testing.T) {
 	if err != nil || len(sha) < 7 {
 		t.Fatalf("CommitAndPush: sha=%q err=%v", sha, err)
 	}
+}
+
+// gitEnv returns the process environment without the repository variables Git
+// sets while a hook runs (GIT_DIR, GIT_WORK_TREE, GIT_INDEX_FILE, and similar).
+// Without this, git commands in these tests operate on the repository being
+// committed instead of the temporary repositories created by the test.
+func gitEnv() []string {
+	var env []string
+	for _, e := range os.Environ() {
+		key, _, _ := strings.Cut(e, "=")
+		switch key {
+		case "GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR", "GIT_OBJECT_DIRECTORY", "GIT_PREFIX", "GIT_CONFIG", "GIT_CONFIG_COUNT", "GIT_CONFIG_PARAMETERS":
+			continue
+		}
+		if strings.HasPrefix(key, "GIT_CONFIG_KEY_") || strings.HasPrefix(key, "GIT_CONFIG_VALUE_") {
+			continue
+		}
+		env = append(env, e)
+	}
+	return env
 }

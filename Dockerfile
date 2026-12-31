@@ -7,11 +7,24 @@ COPY go.mod go.sum ./
 RUN go mod download
 
 COPY . .
-ARG VERSION=0.1.0
-RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w -X main.version=${VERSION}" -o /out/issue-factory ./cmd/issue-factory
+ARG VERSION=dev
+ARG COMMIT=unknown
+ARG DATE=unknown
+RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w -X github.com/apex-nerd-labs/issue-factory/internal/version.Version=${VERSION} -X github.com/apex-nerd-labs/issue-factory/internal/version.Commit=${COMMIT} -X github.com/apex-nerd-labs/issue-factory/internal/version.Date=${DATE}" -o /out/issue-factory ./cmd/issue-factory
 
 FROM debian:bookworm-slim
-LABEL org.opencontainers.image.licenses="AGPL-3.0-only"
+ARG VERSION=dev
+ARG COMMIT=unknown
+ARG DATE=unknown
+LABEL org.opencontainers.image.source="https://github.com/Apex-Nerd-Labs/issue-factory" \
+      org.opencontainers.image.url="https://github.com/Apex-Nerd-Labs/issue-factory" \
+      org.opencontainers.image.title="issue-factory" \
+      org.opencontainers.image.description="Self-hosted GitHub App service that turns issues into AI-reviewed, human-gated pull requests" \
+      org.opencontainers.image.licenses="AGPL-3.0-only" \
+      org.opencontainers.image.vendor="APEX Nerd Labs" \
+      org.opencontainers.image.version="${VERSION}" \
+      org.opencontainers.image.revision="${COMMIT}" \
+      org.opencontainers.image.created="${DATE}"
 RUN apt-get update && apt-get install -y --no-install-recommends \
       ca-certificates \
       git \

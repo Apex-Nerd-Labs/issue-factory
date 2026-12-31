@@ -10,6 +10,9 @@ on:
 permissions:
   contents: read
 
+env:
+  GORELEASER_VERSION: v2.20.7
+
 jobs:
   go:
     runs-on: ubuntu-latest
@@ -86,3 +89,78 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: go run ./tools/docsimpact --base "$BASE_SHA" --head "$HEAD_SHA" --event "$GITHUB_EVENT_PATH"
+
+  release:
+    name: release
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: true
+      - name: goreleaser check
+        uses: goreleaser/goreleaser-action@v7
+        with:
+          distribution: goreleaser
+          version: ${{ env.GORELEASER_VERSION }}
+          args: check
+      - name: Snapshot build
+        uses: goreleaser/goreleaser-action@v7
+        with:
+          distribution: goreleaser
+          version: ${{ env.GORELEASER_VERSION }}
+          args: release --snapshot --clean
+      - name: Smoke test the linux amd64 archive
+        env:
+          GITHUB_WEBHOOK_SECRET: placeholder
+          OPENROUTER_API_KEY: placeholder
+        run: |
+          set -euo pipefail
+          cd dist
+          sha256sum -c checksums.txt
+          archive="$(ls issue-factory_*_linux_amd64.tar.gz)"
+          tar -tzf "$archive"
+          rm -rf /tmp/snap && mkdir /tmp/snap && tar -xzf "$archive" -C /tmp/snap
+          for f in LICENSE NOTICE README.md .env.example issue-factory.example.yaml docs/deployment.md; do
+            test -e "/tmp/snap/$f" || { echo "missing $f in archive"; exit 1; }
+          done
+          echo "== from the extracted archive directory"
+          cd /tmp/snap
+          ./issue-factory version
+          ./issue-factory config check --config issue-factory.example.yaml
+          echo "== from an empty working directory"
+          empty="$(mktemp -d)"
+          cd "$empty"
+          /tmp/snap/issue-factory version
+          /tmp/snap/issue-factory config check --config /tmp/snap/issue-factory.example.yaml
+          test -z "$(ls -A "$empty")"
+
+  docker:
+    name: docker
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@v4
+      - name: Build image (no push)
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: Dockerfile
+          push: false
+          load: true
+          tags: issue-factory:ci
+          build-args: |
+            VERSION=ci
+            COMMIT=${{ github.sha }}
+      - name: Check the image
+        run: |
+          docker run --rm issue-factory:ci version
+          test "$(docker run --rm --entrypoint id issue-factory:ci -u)" = "10001"
