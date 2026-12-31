@@ -11,3 +11,4 @@
 *.db-shm
 *.pem
 issue-factory.yaml
+!packaging/issue-factory.yaml

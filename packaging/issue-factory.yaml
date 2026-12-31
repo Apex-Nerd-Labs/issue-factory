@@ -1,0 +1,32 @@
+# Package configuration for the issue-factory systemd service.
+# Installed as /etc/issue-factory/issue-factory.yaml.
+# Secrets belong in /etc/issue-factory/issue-factory.env, not in this file.
+# See /usr/share/doc/issue-factory/examples/issue-factory.example.yaml for every setting.
+
+server:
+  listen_addr: "127.0.0.1:8080"
+  webhook_path: "/webhooks/github"
+  metrics_listen_addr: "127.0.0.1:9090"
+  metrics_path: "/metrics"
+
+database:
+  path: "/var/lib/issue-factory/issue-factory.db"
+
+github:
+  app_id: 0
+  private_key_file: "/etc/issue-factory/github-app-private-key.pem"
+  bot_login: "issue-factory[bot]"
+  api_base_url: "https://api.github.com"
+  git_base_url: "https://github.com"
+
+openrouter:
+  base_url: "https://openrouter.ai/api/v1"
+  coding_model: "qwen/qwen3-coder"
+  review_model: "openai/gpt-4.1-mini"
+
+workspace:
+  base_dir: "/var/lib/issue-factory/workdirs"
+  mode: "local"
+  offline_go_flags: true
+
+repos: []
