@@ -1,0 +1,25 @@
+[Unit]
+Description=issue-factory GitHub App service
+Documentation=https://github.com/Apex-Nerd-Labs/issue-factory
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=issue-factory
+Group=issue-factory
+WorkingDirectory=/var/lib/issue-factory
+EnvironmentFile=-/etc/issue-factory/issue-factory.env
+ExecStart=/usr/bin/issue-factory serve --config /etc/issue-factory/issue-factory.yaml
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/issue-factory
+StateDirectory=issue-factory
+StateDirectoryMode=0750
+
+[Install]
+WantedBy=multi-user.target

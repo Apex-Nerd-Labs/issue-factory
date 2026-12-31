@@ -76,6 +76,30 @@ Do not exclude whole directories. After creating the file, pass `args: ['--confi
 
 Betterleaks does not load this configuration automatically. Scan the repository history manually with `betterleaks git . --redact`.
 
+## Releases
+
+Releases are built by [`.github/workflows/release.yml`](.github/workflows/release.yml) when a SemVer tag is pushed:
+
+```bash
+git tag v0.1.0
+git push origin v0.1.0
+```
+
+- Tags must match `vX.Y.Z`. A suffix such as `v0.2.0-rc.1` publishes a pre-release.
+- GoReleaser v2.20.7 runs through `goreleaser/goreleaser-action@v7`. Do not use `go run` for GoReleaser in CI or the release workflow: that build requires a newer Go toolchain than `go.mod` pins.
+- The project is pure Go, so one Ubuntu runner cross-compiles with `CGO_ENABLED=0` for linux amd64/arm64, darwin amd64/arm64, and windows amd64.
+- The workflow publishes archives, `checksums.txt`, `.deb` and `.rpm` packages, build provenance attestations, and the multi-arch image `ghcr.io/apex-nerd-labs/issue-factory`.
+- Release notes are grouped from Conventional Commit subjects: features, bug fixes, documentation, and other.
+
+Local snapshot, without publishing:
+
+```bash
+go run github.com/goreleaser/goreleaser/v2@v2.20.7 check
+go run github.com/goreleaser/goreleaser/v2@v2.20.7 release --snapshot --clean
+```
+
+The snapshot writes `dist/`, which is gitignored. GoReleaser 2.20.7 needs Go 1.27.5 or newer to build from source, so a local `go run` may download that toolchain.
+
 ## README and pipeline docs
 
 The README animation and the numbered "How it works" steps are generated from `docs/pipeline.yaml`. After editing that file, run `go run ./tools/readmegen` and commit the generated SVG files and README section. `go run ./tools/readmegen --check` fails when those outputs are stale. The same check runs in pre-commit and CI.

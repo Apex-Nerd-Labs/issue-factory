@@ -22,13 +22,11 @@ import (
 	"github.com/apex-nerd-labs/issue-factory/internal/orchestrator"
 	"github.com/apex-nerd-labs/issue-factory/internal/runner"
 	"github.com/apex-nerd-labs/issue-factory/internal/store"
+	"github.com/apex-nerd-labs/issue-factory/internal/version"
 	"github.com/apex-nerd-labs/issue-factory/internal/webhook"
 )
 
-var (
-	version = "0.1.0-dev"
-	cfgFile string
-)
+var cfgFile string
 
 func main() {
 	if err := newRootCmd().Execute(); err != nil {
@@ -41,8 +39,9 @@ func newRootCmd() *cobra.Command {
 	root := &cobra.Command{
 		Use:     "issue-factory",
 		Short:   "GitHub App service turning issues into AI-reviewed, human-gated pull requests",
-		Version: version,
+		Version: version.Get().Version,
 	}
+	root.SetVersionTemplate(version.Get().String())
 	root.PersistentFlags().StringVarP(&cfgFile, "config", "c", "", "path to YAML config file (default: ./issue-factory.yaml if present)")
 	root.PersistentFlags().String("listen", "", "webhook HTTP listen address (overrides config/env)")
 	root.PersistentFlags().String("metrics-listen", "", "metrics HTTP listen address (overrides config/env)")
@@ -50,7 +49,7 @@ func newRootCmd() *cobra.Command {
 	root.PersistentFlags().String("coding-model", "", "OpenRouter coding model (overrides config/env)")
 	root.PersistentFlags().String("review-model", "", "OpenRouter review model (overrides config/env)")
 
-	root.AddCommand(newServeCmd(), newConfigCmd(), newJobsCmd())
+	root.AddCommand(newServeCmd(), newConfigCmd(), newJobsCmd(), newVersionCmd())
 	return root
 }
 

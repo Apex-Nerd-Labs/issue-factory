@@ -1,0 +1,143 @@
+# yaml-language-server: $schema=https://goreleaser.com/static/schema.json
+# GoReleaser OSS v2. Pure Go (modernc SQLite), so one runner cross-compiles
+# every target with CGO_ENABLED=0.
+#
+# CI and the release workflow run this through goreleaser/goreleaser-action@v7
+# with version v2.20.7. Locally:
+#   go run github.com/goreleaser/goreleaser/v2@v2.20.7 release --snapshot --clean
+version: 2
+
+project_name: issue-factory
+
+builds:
+  - id: issue-factory
+    main: ./cmd/issue-factory
+    binary: issue-factory
+    env:
+      - CGO_ENABLED=0
+    goos:
+      - linux
+      - darwin
+      - windows
+    goarch:
+      - amd64
+      - arm64
+    ignore:
+      - goos: windows
+        goarch: arm64
+    flags:
+      - -trimpath
+    ldflags:
+      - -s -w -X github.com/apex-nerd-labs/issue-factory/internal/version.Version={{ .Version }} -X github.com/apex-nerd-labs/issue-factory/internal/version.Commit={{ .Commit }} -X github.com/apex-nerd-labs/issue-factory/internal/version.Date={{ .Date }}
+
+archives:
+  - id: issue-factory
+    formats:
+      - tar.gz
+    format_overrides:
+      - goos: windows
+        formats:
+          - zip
+    name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+    files:
+      - LICENSE
+      - NOTICE
+      - README.md
+      - .env.example
+      - issue-factory.example.yaml
+      - docs/*
+      - docs/assets/*
+
+checksum:
+  name_template: checksums.txt
+  algorithm: sha256
+
+nfpms:
+  - id: packages
+    ids:
+      - issue-factory
+    package_name: issue-factory
+    file_name_template: "{{ .ConventionalFileName }}"
+    vendor: APEX Nerd Labs
+    homepage: https://github.com/Apex-Nerd-Labs/issue-factory
+    maintainer: APEX Nerd Labs <https://github.com/Apex-Nerd-Labs>
+    description: |-
+      Self-hosted GitHub App service that turns issues into AI-reviewed,
+      human-gated pull requests.
+    license: AGPL-3.0-only
+    formats:
+      - deb
+      - rpm
+    bindir: /usr/bin
+    section: devel
+    dependencies:
+      - git
+    scripts:
+      preinstall: packaging/preinstall.sh
+      postinstall: packaging/postinstall.sh
+      preremove: packaging/preremove.sh
+    contents:
+      - src: packaging/issue-factory.service
+        dst: /usr/lib/systemd/system/issue-factory.service
+        type: config
+        file_info:
+          mode: 0644
+      - src: packaging/issue-factory.yaml
+        dst: /etc/issue-factory/issue-factory.yaml
+        type: config|noreplace
+        file_info:
+          mode: 0640
+      - src: packaging/issue-factory.env
+        dst: /etc/issue-factory/issue-factory.env
+        type: config|noreplace
+        file_info:
+          mode: 0640
+      - src: issue-factory.example.yaml
+        dst: /usr/share/doc/issue-factory/examples/issue-factory.example.yaml
+        file_info:
+          mode: 0644
+      - src: .env.example
+        dst: /usr/share/doc/issue-factory/examples/env.example
+        file_info:
+          mode: 0644
+      - dst: /var/lib/issue-factory
+        type: dir
+        file_info:
+          mode: 0750
+      - dst: /var/lib/issue-factory/workdirs
+        type: dir
+        file_info:
+          mode: 0750
+
+changelog:
+  use: git
+  sort: asc
+  filters:
+    exclude:
+      - "^Merge "
+  groups:
+    - title: Features
+      regexp: '^.*?feat(\(.+\))?!?:.+'
+      order: 0
+    - title: Bug fixes
+      regexp: '^.*?fix(\(.+\))?!?:.+'
+      order: 1
+    - title: Documentation
+      regexp: '^.*?docs(\(.+\))?!?:.+'
+      order: 2
+    - title: Other
+      order: 999
+
+release:
+  github:
+    owner: Apex-Nerd-Labs
+    name: issue-factory
+  draft: false
+  prerelease: auto
+  footer: |-
+    ## Verify downloads
+
+    sha256sum -c checksums.txt
+
+    Build provenance attestations are published for the archives, packages and checksums.txt.
+    Verify one with: gh attestation verify <file> --repo Apex-Nerd-Labs/issue-factory

@@ -102,6 +102,64 @@ go build -o bin/issue-factory ./cmd/issue-factory
 ./bin/issue-factory serve --config issue-factory.yaml
 ```
 
+### Install
+
+Release builds are published for pushes of `vX.Y.Z` tags. A tag with a pre-release suffix such as `v1.2.3-rc.1` is published as a GitHub pre-release.
+
+#### Release download
+
+Download the archive for your platform from the [releases page](https://github.com/Apex-Nerd-Labs/issue-factory/releases), then verify it:
+
+```bash
+sha256sum -c checksums.txt
+tar -xzf issue-factory_<version>_linux_amd64.tar.gz
+./issue-factory version
+```
+
+Archives are `tar.gz`, except Windows amd64, which is a `.zip`. Each archive contains the binary, `LICENSE`, `NOTICE`, `README.md`, `docs/`, `issue-factory.example.yaml`, and `.env.example`.
+
+| Platform | Archive |
+|---|---|
+| Linux amd64 | `issue-factory_<version>_linux_amd64.tar.gz` |
+| Linux arm64 | `issue-factory_<version>_linux_arm64.tar.gz` |
+| macOS amd64 | `issue-factory_<version>_darwin_amd64.tar.gz` |
+| macOS arm64 | `issue-factory_<version>_darwin_arm64.tar.gz` |
+| Windows amd64 | `issue-factory_<version>_windows_amd64.zip` |
+
+`issue-factory version` and `issue-factory --version` print the version, commit, build date, Go version, and platform.
+
+#### go install
+
+```bash
+go install github.com/apex-nerd-labs/issue-factory/cmd/issue-factory@vX.Y.Z
+```
+
+This builds from source and needs Go 1.27 or newer. It does not set the version through ldflags; the binary reports the module version from its build info instead.
+
+#### Docker
+
+```bash
+docker pull ghcr.io/apex-nerd-labs/issue-factory:vX.Y.Z
+docker run --rm ghcr.io/apex-nerd-labs/issue-factory:vX.Y.Z version
+```
+
+Images are published for `linux/amd64` and `linux/arm64`. Stable releases are also tagged `latest` and `<major>.<minor>`. Pre-releases are not tagged `latest`. See [docs/deployment.md](docs/deployment.md) for Docker Compose.
+
+#### Debian and RPM packages
+
+```bash
+sudo apt install ./issue-factory_<version>_amd64.deb
+sudo dnf install ./issue-factory-<version>-1.x86_64.rpm
+```
+
+The packages install `/usr/bin/issue-factory`, a systemd unit at `/usr/lib/systemd/system/issue-factory.service`, and configuration under `/etc/issue-factory/`. They create the `issue-factory` system user and `/var/lib/issue-factory`. The unit is not enabled or started automatically.
+
+1. Set `github.app_id` in `/etc/issue-factory/issue-factory.yaml`, or set `GITHUB_APP_ID` in `/etc/issue-factory/issue-factory.env`.
+2. Put secrets in `/etc/issue-factory/issue-factory.env`, and place the GitHub App private key at the path configured by `github.private_key_file`.
+3. Start the service when ready: `sudo systemctl enable --now issue-factory`.
+
+The unit and the files in `/etc/issue-factory/` are package configuration files, so local edits are kept on upgrade.
+
 ### CLI Commands
 
 - `issue-factory serve` — Start webhook HTTP server, internal Prometheus metrics server, and durable SQLite worker pool.
@@ -109,6 +167,7 @@ go build -o bin/issue-factory ./cmd/issue-factory
 - `issue-factory jobs list [--status dead_letter] [--limit 50]` — Inspect durable jobs in SQLite.
 - `issue-factory jobs retry <job-id>` — Re-queue a dead-letter job.
 - `issue-factory completion [bash|zsh|fish|powershell]` — Generate shell completions.
+- `issue-factory version` — Print version, commit, build date, Go version, and platform. The root `--version` flag prints the same information.
 
 ### Documentation
 
