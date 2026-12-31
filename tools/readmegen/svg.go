@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"html"
+	"math"
 	"strings"
 )
 
@@ -237,10 +238,31 @@ func card(i int, s Stage, x, y int, t theme) string {
 		ty += 22
 	}
 	label, color := actorStyle(s.Actor, t)
-	fmt.Fprintf(&b, "    <rect x=\"%d\" y=\"%d\" width=\"%d\" height=\"26\" rx=\"13\" fill=\"%s\" opacity=\"0.16\"/>\n", x+22, y+cardH-42, 18+len(label)*9, color)
-	fmt.Fprintf(&b, "    <text x=\"%d\" y=\"%d\" class=\"actor\" fill=\"%s\">%s</text>\n", x+34, y+cardH-24, color, label)
+	pillW := actorPillWidth(label)
+	fmt.Fprintf(&b, "    <rect x=\"%d\" y=\"%d\" width=\"%d\" height=\"26\" rx=\"13\" fill=\"%s\" opacity=\"0.16\"/>\n", x+22, y+cardH-42, pillW, color)
+	fmt.Fprintf(&b, "    <text x=\"%.1f\" y=\"%d\" class=\"actor\" text-anchor=\"middle\" fill=\"%s\">%s</text>\n", float64(x+22)+float64(pillW)/2, y+cardH-24, color, label)
 	b.WriteString("  </g>\n")
 	return b.String()
+}
+
+// actorPillWidth estimates the rendered width of a bold uppercase label and
+// reserves the same horizontal padding on both sides.
+func actorPillWidth(label string) int {
+	const padding = 12.0
+	const letterSpacing = 0.6
+	width := 0.0
+	for _, r := range label {
+		switch r {
+		case 'I', 'J':
+			width += 4.0
+		case 'M', 'W':
+			width += 12.0
+		default:
+			width += 9.0
+		}
+		width += letterSpacing
+	}
+	return int(math.Ceil(width + 2*padding))
 }
 
 func actorStyle(actor string, t theme) (string, string) {

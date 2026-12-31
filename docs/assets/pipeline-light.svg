@@ -78,8 +78,8 @@
     <text x="62" y="308" class="body">or Chris adds the</text>
     <text x="62" y="330" class="body">factory:run label after</text>
     <text x="62" y="352" class="body">reviewing it.</text>
-    <rect x="62" y="404" width="63" height="26" rx="13" fill="#7D4A22" opacity="0.16"/>
-    <text x="74" y="422" class="actor" fill="#7D4A22">HUMAN</text>
+    <rect x="62" y="404" width="75" height="26" rx="13" fill="#7D4A22" opacity="0.16"/>
+    <text x="99.5" y="422" class="actor" text-anchor="middle" fill="#7D4A22">HUMAN</text>
   </g>
   <g class="stage s1">
     <rect class="card" x="326" y="160" width="262" height="286" rx="18"/>
@@ -91,8 +91,8 @@
     <text x="348" y="286" class="body">The factory picks a branch</text>
     <text x="348" y="308" class="body">name from the kind of work</text>
     <text x="348" y="330" class="body">and the issue title.</text>
-    <rect x="348" y="404" width="72" height="26" rx="13" fill="#2E6FA3" opacity="0.16"/>
-    <text x="360" y="422" class="actor" fill="#2E6FA3">SYSTEM</text>
+    <rect x="348" y="404" width="85" height="26" rx="13" fill="#2E6FA3" opacity="0.16"/>
+    <text x="390.5" y="422" class="actor" text-anchor="middle" fill="#2E6FA3">SYSTEM</text>
   </g>
   <g class="stage s2">
     <rect class="card" x="612" y="160" width="262" height="286" rx="18"/>
@@ -106,8 +106,8 @@
     <text x="634" y="336" class="body">repository, makes the</text>
     <text x="634" y="358" class="body">change, and runs the allowed</text>
     <text x="634" y="380" class="body">checks.</text>
-    <rect x="634" y="404" width="36" height="26" rx="13" fill="#1B6B64" opacity="0.16"/>
-    <text x="646" y="422" class="actor" fill="#1B6B64">AI</text>
+    <rect x="634" y="404" width="39" height="26" rx="13" fill="#1B6B64" opacity="0.16"/>
+    <text x="653.5" y="422" class="actor" text-anchor="middle" fill="#1B6B64">AI</text>
   </g>
   <g class="stage s3">
     <rect class="card" x="898" y="160" width="262" height="286" rx="18"/>
@@ -120,8 +120,8 @@
     <text x="920" y="308" class="body">request that links back to</text>
     <text x="920" y="330" class="body">the issue and summarizes the</text>
     <text x="920" y="352" class="body">change.</text>
-    <rect x="920" y="404" width="72" height="26" rx="13" fill="#2E6FA3" opacity="0.16"/>
-    <text x="932" y="422" class="actor" fill="#2E6FA3">SYSTEM</text>
+    <rect x="920" y="404" width="85" height="26" rx="13" fill="#2E6FA3" opacity="0.16"/>
+    <text x="962.5" y="422" class="actor" text-anchor="middle" fill="#2E6FA3">SYSTEM</text>
   </g>
   <g class="stage s4">
     <rect class="card" x="40" y="500" width="262" height="286" rx="18"/>
@@ -133,8 +133,8 @@
     <text x="62" y="626" class="body">A separate AI reviewer reads</text>
     <text x="62" y="648" class="body">the change first and asks</text>
     <text x="62" y="670" class="body">for fixes or approves it.</text>
-    <rect x="62" y="744" width="36" height="26" rx="13" fill="#1B6B64" opacity="0.16"/>
-    <text x="74" y="762" class="actor" fill="#1B6B64">AI</text>
+    <rect x="62" y="744" width="39" height="26" rx="13" fill="#1B6B64" opacity="0.16"/>
+    <text x="81.5" y="762" class="actor" text-anchor="middle" fill="#1B6B64">AI</text>
   </g>
   <g class="stage s5">
     <rect class="card" x="326" y="500" width="262" height="286" rx="18"/>
@@ -148,8 +148,8 @@
     <text x="348" y="676" class="body">only after the AI review</text>
     <text x="348" y="698" class="body">passes, and must approve</text>
     <text x="348" y="720" class="body">after that.</text>
-    <rect x="348" y="744" width="63" height="26" rx="13" fill="#7D4A22" opacity="0.16"/>
-    <text x="360" y="762" class="actor" fill="#7D4A22">HUMAN</text>
+    <rect x="348" y="744" width="75" height="26" rx="13" fill="#7D4A22" opacity="0.16"/>
+    <text x="385.5" y="762" class="actor" text-anchor="middle" fill="#7D4A22">HUMAN</text>
   </g>
   <g class="stage s6">
     <rect class="card" x="612" y="500" width="262" height="286" rx="18"/>
@@ -162,7 +162,7 @@
     <text x="634" y="648" class="body">merged only after the AI</text>
     <text x="634" y="670" class="body">review and a later human</text>
     <text x="634" y="692" class="body">approval both pass.</text>
-    <rect x="634" y="744" width="63" height="26" rx="13" fill="#7D4A22" opacity="0.16"/>
-    <text x="646" y="762" class="actor" fill="#7D4A22">HUMAN</text>
+    <rect x="634" y="744" width="75" height="26" rx="13" fill="#7D4A22" opacity="0.16"/>
+    <text x="671.5" y="762" class="actor" text-anchor="middle" fill="#7D4A22">HUMAN</text>
   </g>
 </svg>
