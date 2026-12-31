@@ -364,6 +364,7 @@ func (o *Orchestrator) handlePRReviewJob(ctx context.Context, p webhook.JobPaylo
 		Diff:         diff,
 		Model:        model,
 		Limits:       o.cfg.Limits,
+		SkipDocsRule: !o.cfg.Review.FlagMissingDocsEnabled(),
 	})
 	if revRes != nil && o.metrics != nil {
 		o.metrics.AddTokens("review", model, revRes.Tokens)

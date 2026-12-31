@@ -80,3 +80,11 @@ repos:
         pass_filenames: false
         stages: [pre-push]
         always_run: true
+
+      - id: readmegen-check
+        name: readmegen --check
+        entry: go run ./tools/readmegen --check
+        language: system
+        pass_filenames: false
+        files: '^(README\.md|docs/pipeline\.yaml|docs/assets/pipeline-(light|dark)\.svg|tools/readmegen/)'
+        stages: [pre-commit]
