@@ -46,7 +46,7 @@ Commit normally after installing them. Git worktrees share Git hooks by default.
 
 | Hook | When | What it does |
 |---|---|---|
-| `betterleaks` | pre-commit | Scans staged changes for secrets and redacts findings in its output. Exit code 0 is clean, 1 means leaks were found, and 2 means the scan failed or was incomplete. Any nonzero result blocks the commit. |
+| `betterleaks` | pre-commit | Scans staged changes for secrets and redacts findings in its output. Exit code 0 is clean. Findings exit with 1, and scanner errors use 1 or other nonzero codes. Any nonzero result blocks the commit. |
 | `trailing-whitespace`, `end-of-file-fixer` | pre-commit | Removes trailing whitespace and normalizes the end of files. Markdown hard line breaks are preserved. `LICENSE` and test fixture files are excluded from these two hooks. |
 | `check-yaml`, `check-merge-conflict`, `check-added-large-files` | pre-commit | Checks YAML syntax, leftover merge-conflict markers, and newly added files larger than 500 KB. |
 | `gofmt` | pre-commit | Fails if any Go file is not formatted. Fix with `gofmt -w <file>`. |

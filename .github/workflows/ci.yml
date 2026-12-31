@@ -57,10 +57,10 @@ jobs:
       - name: Scan git history for secrets
         run: |
           set +e
-          "${RUNNER_TEMP}/betterleaks/betterleaks" git . --redact
+          "${RUNNER_TEMP}/betterleaks/betterleaks" git . --redact --exit-code=10
           status=$?
           case "$status" in
             0) echo "No secrets found." ;;
-            1) echo "Secret scan found leaks." >&2; exit 1 ;;
+            10) echo "Secret scan found leaks." >&2; exit 1 ;;
             *) echo "Secret scan failed or was incomplete (exit $status)." >&2; exit 2 ;;
           esac
