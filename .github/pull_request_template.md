@@ -7,11 +7,13 @@
 - [ ] `gofmt -l .` is clean
 - [ ] `go vet ./...` passes
 - [ ] `go test -race ./...` passes
+- [ ] README/pipeline.yaml updated, or `docs-not-needed` applies
 
 ## Review Order Checklist
 
 - [ ] `ai-review` check run passed on the latest commit
 - [ ] Human reviewer approved **after** `ai-review` completed (`review-order` check passed)
+
 
 ## License and secrets
 

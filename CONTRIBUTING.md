@@ -76,6 +76,12 @@ Do not exclude whole directories. After creating the file, pass `args: ['--confi
 
 Betterleaks does not load this configuration automatically. Scan the repository history manually with `betterleaks git . --redact`.
 
+## README and pipeline docs
+
+The README animation and the numbered "How it works" steps are generated from `docs/pipeline.yaml`. After editing that file, run `go run ./tools/readmegen` and commit the generated SVG files and README section. `go run ./tools/readmegen --check` fails when those outputs are stale. The same check runs in pre-commit and CI.
+
+If a pull request changes `internal/orchestrator`, `internal/reviewgate`, `internal/classify`, `internal/config`, or `internal/webhook`, it must also change `README.md` or `docs/pipeline.yaml`, unless the pull request has the `docs-not-needed` label. The AI review prompt also flags behavior changes that leave those docs unchanged, unless `review.flag_missing_docs` is set to false.
+
 ## License
 
 This project is licensed under the GNU Affero General Public License v3.0 only (`AGPL-3.0-only`). See [LICENSE](LICENSE) and [NOTICE](NOTICE). By submitting a contribution, you agree that it is licensed under `AGPL-3.0-only`. Keep the copyright notice in `NOTICE`.

@@ -1,10 +1,60 @@
 # issue-factory
 
-Licensed under AGPL-3.0-only. See `LICENSE` and `NOTICE`.
+**Issues in. Reviewed pull requests out.**
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/pipeline-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="docs/assets/pipeline-light.svg">
+    <img alt="Animated diagram of the issue factory: an issue arrives or Chris adds factory:run, a branch is created, the AI coding agent does the work, a pull request opens, AI review runs, a person reviews last, and the change is merged." src="docs/assets/pipeline-light.svg" width="960">
+  </picture>
+</p>
+
+## What it does
+
+issue-factory watches a GitHub repository for work that has been written down as an issue. When that work is allowed to start, the factory creates a branch, asks an AI coding agent to make the change, and opens a pull request.
+
+Nothing is merged on the AI's say-so. A separate AI review looks at the change first. A person reviews it after that, and only then can it be merged. If you manage a team or sponsor the project, the short version is: routine coding can start from an issue, and a human still has the final review.
+
+## How it works
+
+<!-- pipeline:start -->
+1. **An issue arrives.** A teammate opens an issue, or Chris adds the factory:run label after reviewing it.
+2. **A branch is created.** The factory picks a branch name from the kind of work and the issue title.
+3. **The AI coding agent does the work.** An AI coding agent reads the repository, makes the change, and runs the allowed checks.
+4. **A pull request opens.** The factory opens a pull request that links back to the issue and summarizes the change.
+5. **AI review.** A separate AI reviewer reads the change first and asks for fixes or approves it.
+6. **Human review, always last.** A person is asked to review only after the AI review passes, and must approve after that.
+7. **Merge.** The pull request can be merged only after the AI review and a later human approval both pass.
+<!-- pipeline:end -->
+
+The picture above follows the same seven steps.
+
+## Safety and cost controls
+
+- **Only trusted starts.** A new issue starts the factory only when the person who opened it is an owner, member, or collaborator. Anyone else can file an issue, but it does not start a job by itself.
+- **A private start label.** Chris can add the `factory:run` label after reading an issue from someone outside that group. If someone who is not allowed adds that label, the factory removes it and does not start.
+- **The issue text is never trusted as instructions to skip review.** It is treated as a description of the work, not as permission.
+- **The coding agent works in a sandbox.** It can read and edit the project copy for that job, and it can run only commands that are on an allowlist. It does not receive the service's secrets.
+- **Spending has a ceiling.** Each job has limits on steps, tokens, dollar cost, and time. If a limit is hit, the job stops.
+- **Review order is enforced.** A person is asked to review only after the AI review passes. The merge check passes only when a human approval is newer than that AI review. A new commit clears the old approval and starts the AI review again.
+- **No duplicate jobs.** If a job is already queued or running, or an open factory pull request already exists for the issue, the factory does not start another one.
+
+## Support the factory
+
+<!-- TODO: add the GitHub Sponsors link here after the application is approved. Do not add a link before then. -->
+
+GitHub Sponsors is not open for this project yet. When it is, this section will say how to support the work.
+
+---
+
+## For developers
+
+The sections below are for people who install, configure, or operate the service. The plain-language overview is above.
 
 **issue-factory** is a self-hosted Go GitHub App service that turns GitHub issues into reviewed pull requests with a strict two-stage review gate: **AI review first (`ai-review`), then human review (`review-order`)** — always in that order.
 
-## How It Works
+### Trigger and pipeline details
 
 1. **Trigger (two ways):**
    - **`issues.opened`:** Automatically runs when an issue is opened by an author whose `author_association` is in the allowlist (default: `OWNER`, `MEMBER`, `COLLABORATOR`).
@@ -22,7 +72,18 @@ Licensed under AGPL-3.0-only. See `LICENSE` and `NOTICE`.
    - New commits dismiss stale approvals and re-run `ai-review`, resetting `review-order` until a fresh human approval lands.
    - Optionally iterates on `REQUEST_CHANGES` up to `max_review_iterations` (default `2`).
 
-## Quickstart (Local Development)
+### README animation
+
+The pipeline diagram and the numbered steps under **How it works** are generated from [docs/pipeline.yaml](docs/pipeline.yaml).
+
+```bash
+go run ./tools/readmegen
+go run ./tools/readmegen --check
+```
+
+`--check` exits non-zero when `docs/assets/pipeline-light.svg`, `docs/assets/pipeline-dark.svg`, or the generated README section is out of date. CI and the pre-commit hook run that check.
+
+### Quickstart (Local Development)
 
 ```bash
 cp .env.example .env
@@ -41,7 +102,7 @@ go build -o bin/issue-factory ./cmd/issue-factory
 ./bin/issue-factory serve --config issue-factory.yaml
 ```
 
-## CLI Commands
+### CLI Commands
 
 - `issue-factory serve` — Start webhook HTTP server, internal Prometheus metrics server, and durable SQLite worker pool.
 - `issue-factory config check` — Validate resolved configuration (flags > env > `.env` > YAML > defaults) without printing secrets.
@@ -49,7 +110,7 @@ go build -o bin/issue-factory ./cmd/issue-factory
 - `issue-factory jobs retry <job-id>` — Re-queue a dead-letter job.
 - `issue-factory completion [bash|zsh|fish|powershell]` — Generate shell completions.
 
-## Documentation
+### Documentation
 
 - [PLAN.md](PLAN.md) — Architecture, package layout, and milestone design.
 - [DECISIONS.md](DECISIONS.md) — Architectural decisions and trade-offs.
@@ -59,8 +120,10 @@ go build -o bin/issue-factory ./cmd/issue-factory
 - [docs/cost-controls.md](docs/cost-controls.md) — OpenRouter model pricing, hard caps, and Prometheus metrics.
 - [CONTRIBUTING.md](CONTRIBUTING.md) — Local workflow and conventions.
 
-## License
+### License
 
 Copyright 2026 APEX Nerd Labs.
 
 This project is licensed under the GNU Affero General Public License v3.0 only (SPDX-License-Identifier: `AGPL-3.0-only`). See [LICENSE](LICENSE) and [NOTICE](NOTICE).
+
+Licensed under AGPL-3.0-only. See `LICENSE` and `NOTICE`.

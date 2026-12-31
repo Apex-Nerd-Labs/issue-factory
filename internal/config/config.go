@@ -91,6 +91,14 @@ type ReviewConfig struct {
 	CheckRunName            string   `yaml:"check_run_name"`
 	OrderCheckName          string   `yaml:"order_check_name"`
 	IterateOnRequestChanges bool     `yaml:"iterate_on_request_changes"`
+	// FlagMissingDocs asks the AI reviewer to flag behavior changes that do not update README.md or docs/pipeline.yaml.
+	// Nil means enabled.
+	FlagMissingDocs *bool `yaml:"flag_missing_docs"`
+}
+
+// FlagMissingDocsEnabled reports whether the AI review prompt includes the documentation rule.
+func (c ReviewConfig) FlagMissingDocsEnabled() bool {
+	return c.FlagMissingDocs == nil || *c.FlagMissingDocs
 }
 
 type WorkspaceConfig struct {

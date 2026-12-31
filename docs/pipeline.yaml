@@ -1,0 +1,45 @@
+title: How the factory runs
+subtitle: From a GitHub issue to a merged pull request
+stages:
+  - id: arrive
+    title: An issue arrives
+    description: A teammate opens an issue, or Chris adds the factory:run label after reviewing it.
+    short: Issue or factory:run
+    icon: inbox
+    actor: human
+  - id: branch
+    title: A branch is created
+    description: The factory picks a branch name from the kind of work and the issue title.
+    short: Named for the issue
+    icon: branch
+    actor: system
+  - id: code
+    title: The AI coding agent does the work
+    description: An AI coding agent reads the repository, makes the change, and runs the allowed checks.
+    short: Writes the change
+    icon: code
+    actor: ai
+  - id: pull-request
+    title: A pull request opens
+    description: The factory opens a pull request that links back to the issue and summarizes the change.
+    short: Change ready to review
+    icon: pull-request
+    actor: system
+  - id: ai-review
+    title: AI review
+    description: A separate AI reviewer reads the change first and asks for fixes or approves it.
+    short: Checked before a person
+    icon: review
+    actor: ai
+  - id: human-review
+    title: Human review, always last
+    description: A person is asked to review only after the AI review passes, and must approve after that.
+    short: A person has the last word
+    icon: person
+    actor: human
+  - id: merge
+    title: Merge
+    description: The pull request can be merged only after the AI review and a later human approval both pass.
+    short: Ready to merge
+    icon: merge
+    actor: human

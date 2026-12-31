@@ -70,6 +70,8 @@ review:
   check_run_name: "ai-review"
   order_check_name: "review-order"
   iterate_on_request_changes: true
+  # Ask the AI reviewer to flag behavior changes that do not update README.md or docs/pipeline.yaml.
+  flag_missing_docs: true
 
 workspace:
   base_dir: "./workdirs"
