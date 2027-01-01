@@ -80,6 +80,7 @@ type mockGitHubServer struct {
 	labels             map[string]map[string]string
 	labelCreates       int
 	labelDeletes       []string
+	issueLabelsApplied []string
 	comments           []string
 	prs                map[int]github.PullRequest
 	nextPR             int
@@ -118,6 +119,15 @@ func newMockGitHub(t *testing.T) *mockGitHubServer {
 				return
 			}
 			_ = json.NewEncoder(w).Encode(m.labels[name])
+
+		case r.Method == http.MethodPost && strings.Contains(p, "/issues/") && strings.HasSuffix(p, "/labels"):
+			var body struct {
+				Labels []string `json:"labels"`
+			}
+			_ = json.NewDecoder(r.Body).Decode(&body)
+			m.issueLabelsApplied = append(m.issueLabelsApplied, body.Labels...)
+			w.WriteHeader(http.StatusOK)
+			_ = json.NewEncoder(w).Encode(body.Labels)
 
 		case r.Method == http.MethodPost && strings.HasSuffix(p, "/labels"):
 			var body map[string]string

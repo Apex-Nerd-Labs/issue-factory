@@ -22,19 +22,40 @@ type IssueRequest struct {
 	Labels          []string
 	Branch          string
 	Model           string
+	ReviewModel     string
+	SkipDocsRule    bool
 	Feedback        string
 	AllowedCommands [][]string
 	Limits          config.LimitsConfig
 	Workspace       workspace.Workspace
 }
 
+// Exit reasons for loop-based runners.
+const (
+	ExitReasonResolved      = "resolved"
+	ExitReasonCostCap       = "cost_cap"
+	ExitReasonMaxIterations = "max_iterations"
+	ExitReasonTimeout       = "timeout"
+	ExitReasonError         = "error"
+)
+
+var (
+	ErrCostCapExceeded = errors.New("cost cap exceeded")
+	ErrMaxIterations   = errors.New("max iterations reached without resolving")
+)
+
 // IssueResult summarizes a coding run.
 type IssueResult struct {
-	Summary     string
-	TestResults string
-	Steps       int
-	Tokens      int
-	CostUSD     float64
+	Summary            string
+	TestResults        string
+	Steps              int
+	Iterations         int
+	Tokens             int
+	CostUSD            float64
+	ExitReason         string
+	Unresolved         bool
+	LastVerifierOutput string
+	UnresolvedReview   string
 }
 
 // ReviewRequest is passed to a PR review Runner.

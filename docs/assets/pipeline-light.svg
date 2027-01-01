@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1200" height="840" viewBox="0 0 1200 840" role="img" aria-labelledby="title desc">
   <title id="title">How the factory runs</title>
-  <desc id="desc">Animated diagram of the issue factory pipeline: 1. An issue arrives; 2. A branch is created; 3. The AI coding agent does the work; 4. A pull request opens; 5. AI review; 6. Human review, always last; 7. Merge.</desc>
+  <desc id="desc">Animated diagram of the issue factory pipeline: 1. An issue arrives; 2. A branch is created; 3. Code and verify loop; 4. Loop AI review; 5. A pull request opens; 6. PR AI review; 7. Human review, always last; 8. Merge.</desc>
   <style>
     text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; }
     .kicker { fill: #2FA094; font-size: 15px; font-weight: 700; letter-spacing: 1.6px; }
@@ -15,7 +15,7 @@
     .link { fill: none; stroke: #C5CDD8; stroke-width: 3; stroke-linecap: round; }
     .stage { opacity: 1; }
     .ring { fill: none; stroke: url(#brand); stroke-width: 3; opacity: 0; }
-    .stage, .ring { animation-duration: 14s; animation-timing-function: ease-in-out; animation-iteration-count: infinite; }
+    .stage, .ring { animation-duration: 16s; animation-timing-function: ease-in-out; animation-iteration-count: infinite; }
     .ring { animation-name: glow; }
     .s0 { animation-delay: 0s; }
     .s1 { animation-delay: 2s; }
@@ -24,6 +24,7 @@
     .s4 { animation-delay: 8s; }
     .s5 { animation-delay: 10s; }
     .s6 { animation-delay: 12s; }
+    .s7 { animation-delay: 14s; }
     @keyframes lift {
       0%, 100% { opacity: 0.78; }
       4%, 12% { opacity: 1; }
@@ -64,8 +65,9 @@
   <path class="link" d="M 1160 303 H 1178 V 473 H 171 V 500"/>
   <path class="link" d="M 302 643 H 326"/>
   <path class="link" d="M 588 643 H 612"/>
+  <path class="link" d="M 874 643 H 898"/>
   <circle class="traveler" r="7" fill="#2FA094" stroke="#F6F7FA" stroke-width="3">
-    <animateMotion dur="14s" repeatCount="indefinite" path="M 171 303 H 457 H 743 H 1029 H 1178 V 473 H 171 V 643 H 457 H 743"/>
+    <animateMotion dur="16s" repeatCount="indefinite" path="M 171 303 H 457 H 743 H 1029 H 1178 V 473 H 171 V 643 H 457 H 743 H 1029"/>
   </circle>
   <g class="stage s0">
     <rect class="card" x="40" y="160" width="262" height="286" rx="18"/>
@@ -100,12 +102,12 @@
     <circle cx="644" cy="194" r="18" fill="url(#brand)"/>
     <text x="644" y="200" class="num" text-anchor="middle">3</text>
     <g transform="translate(822 178)" fill="none" stroke="#3F8FC9" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="0" y="0" width="34" height="34" rx="10" fill="#EEF0F4" stroke="none"/><g transform="translate(5 5)"><path d="M9 7l-5 5 5 5M15 7l5 5-5 5"/></g></g>
-    <text x="634" y="252" class="title">The AI coding agent</text>
-    <text x="634" y="280" class="title">does the work</text>
-    <text x="634" y="314" class="body">An AI coding agent reads the</text>
-    <text x="634" y="336" class="body">repository, makes the</text>
-    <text x="634" y="358" class="body">change, and runs the allowed</text>
-    <text x="634" y="380" class="body">checks.</text>
+    <text x="634" y="252" class="title">Code and verify loop</text>
+    <text x="634" y="286" class="body">The AI coding agent edits</text>
+    <text x="634" y="308" class="body">files, then a verifier runs</text>
+    <text x="634" y="330" class="body">build, test, and lint</text>
+    <text x="634" y="352" class="body">checks. Failures loop back</text>
+    <text x="634" y="374" class="body">to the coder.</text>
     <rect x="634" y="404" width="39" height="26" rx="13" fill="#1B6B64" opacity="0.16"/>
     <text x="653.5" y="422" class="actor" text-anchor="middle" fill="#1B6B64">AI</text>
   </g>
@@ -114,55 +116,70 @@
     <rect class="ring s3" x="898" y="160" width="262" height="286" rx="18"/>
     <circle cx="930" cy="194" r="18" fill="url(#brand)"/>
     <text x="930" y="200" class="num" text-anchor="middle">4</text>
-    <g transform="translate(1108 178)" fill="none" stroke="#3F8FC9" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="0" y="0" width="34" height="34" rx="10" fill="#EEF0F4" stroke="none"/><g transform="translate(5 5)"><circle cx="7" cy="6" r="2.2"/><circle cx="7" cy="18" r="2.2"/><circle cx="17" cy="18" r="2.2"/><path d="M7 8.2v7.6M17 15.8V10a3 3 0 0 0-3-3h-3"/><path d="M13 5l-2 2 2 2"/></g></g>
-    <text x="920" y="252" class="title">A pull request opens</text>
-    <text x="920" y="286" class="body">The factory opens a pull</text>
-    <text x="920" y="308" class="body">request that links back to</text>
-    <text x="920" y="330" class="body">the issue and summarizes the</text>
-    <text x="920" y="352" class="body">change.</text>
-    <rect x="920" y="404" width="85" height="26" rx="13" fill="#2E6FA3" opacity="0.16"/>
-    <text x="962.5" y="422" class="actor" text-anchor="middle" fill="#2E6FA3">SYSTEM</text>
+    <g transform="translate(1108 178)" fill="none" stroke="#3F8FC9" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="0" y="0" width="34" height="34" rx="10" fill="#EEF0F4" stroke="none"/><g transform="translate(5 5)"><circle cx="11" cy="11" r="5.5"/><path d="M15.2 15.2L20 20"/></g></g>
+    <text x="920" y="252" class="title">Loop AI review</text>
+    <text x="920" y="286" class="body">When checks pass, an AI</text>
+    <text x="920" y="308" class="body">reviewer inspects the diff.</text>
+    <text x="920" y="330" class="body">If changes are needed, the</text>
+    <text x="920" y="352" class="body">loop runs again until</text>
+    <text x="920" y="374" class="body">approved or limits hit.</text>
+    <rect x="920" y="404" width="39" height="26" rx="13" fill="#1B6B64" opacity="0.16"/>
+    <text x="939.5" y="422" class="actor" text-anchor="middle" fill="#1B6B64">AI</text>
   </g>
   <g class="stage s4">
     <rect class="card" x="40" y="500" width="262" height="286" rx="18"/>
     <rect class="ring s4" x="40" y="500" width="262" height="286" rx="18"/>
     <circle cx="72" cy="534" r="18" fill="url(#brand)"/>
     <text x="72" y="540" class="num" text-anchor="middle">5</text>
-    <g transform="translate(250 518)" fill="none" stroke="#3F8FC9" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="0" y="0" width="34" height="34" rx="10" fill="#EEF0F4" stroke="none"/><g transform="translate(5 5)"><circle cx="11" cy="11" r="5.5"/><path d="M15.2 15.2L20 20"/></g></g>
-    <text x="62" y="592" class="title">AI review</text>
-    <text x="62" y="626" class="body">A separate AI reviewer reads</text>
-    <text x="62" y="648" class="body">the change first and asks</text>
-    <text x="62" y="670" class="body">for fixes or approves it.</text>
-    <rect x="62" y="744" width="39" height="26" rx="13" fill="#1B6B64" opacity="0.16"/>
-    <text x="81.5" y="762" class="actor" text-anchor="middle" fill="#1B6B64">AI</text>
+    <g transform="translate(250 518)" fill="none" stroke="#3F8FC9" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="0" y="0" width="34" height="34" rx="10" fill="#EEF0F4" stroke="none"/><g transform="translate(5 5)"><circle cx="7" cy="6" r="2.2"/><circle cx="7" cy="18" r="2.2"/><circle cx="17" cy="18" r="2.2"/><path d="M7 8.2v7.6M17 15.8V10a3 3 0 0 0-3-3h-3"/><path d="M13 5l-2 2 2 2"/></g></g>
+    <text x="62" y="592" class="title">A pull request opens</text>
+    <text x="62" y="626" class="body">Only after checks are green</text>
+    <text x="62" y="648" class="body">and the loop review approves</text>
+    <text x="62" y="670" class="body">does the factory push and</text>
+    <text x="62" y="692" class="body">open a pull request.</text>
+    <rect x="62" y="744" width="85" height="26" rx="13" fill="#2E6FA3" opacity="0.16"/>
+    <text x="104.5" y="762" class="actor" text-anchor="middle" fill="#2E6FA3">SYSTEM</text>
   </g>
   <g class="stage s5">
     <rect class="card" x="326" y="500" width="262" height="286" rx="18"/>
     <rect class="ring s5" x="326" y="500" width="262" height="286" rx="18"/>
     <circle cx="358" cy="534" r="18" fill="url(#brand)"/>
     <text x="358" y="540" class="num" text-anchor="middle">6</text>
-    <g transform="translate(536 518)" fill="none" stroke="#3F8FC9" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="0" y="0" width="34" height="34" rx="10" fill="#EEF0F4" stroke="none"/><g transform="translate(5 5)"><circle cx="12" cy="8" r="3"/><path d="M5.5 19c1.2-3.2 3.4-4.8 6.5-4.8S17.3 15.8 18.5 19"/></g></g>
-    <text x="348" y="592" class="title">Human review, always</text>
-    <text x="348" y="620" class="title">last</text>
-    <text x="348" y="654" class="body">A person is asked to review</text>
-    <text x="348" y="676" class="body">only after the AI review</text>
-    <text x="348" y="698" class="body">passes, and must approve</text>
-    <text x="348" y="720" class="body">after that.</text>
-    <rect x="348" y="744" width="75" height="26" rx="13" fill="#7D4A22" opacity="0.16"/>
-    <text x="385.5" y="762" class="actor" text-anchor="middle" fill="#7D4A22">HUMAN</text>
+    <g transform="translate(536 518)" fill="none" stroke="#3F8FC9" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="0" y="0" width="34" height="34" rx="10" fill="#EEF0F4" stroke="none"/><g transform="translate(5 5)"><circle cx="11" cy="11" r="5.5"/><path d="M15.2 15.2L20 20"/></g></g>
+    <text x="348" y="592" class="title">PR AI review</text>
+    <text x="348" y="626" class="body">The required ai-review check</text>
+    <text x="348" y="648" class="body">runs on the pull request</text>
+    <text x="348" y="670" class="body">before any person is</text>
+    <text x="348" y="692" class="body">notified.</text>
+    <rect x="348" y="744" width="39" height="26" rx="13" fill="#1B6B64" opacity="0.16"/>
+    <text x="367.5" y="762" class="actor" text-anchor="middle" fill="#1B6B64">AI</text>
   </g>
   <g class="stage s6">
     <rect class="card" x="612" y="500" width="262" height="286" rx="18"/>
     <rect class="ring s6" x="612" y="500" width="262" height="286" rx="18"/>
     <circle cx="644" cy="534" r="18" fill="url(#brand)"/>
     <text x="644" y="540" class="num" text-anchor="middle">7</text>
-    <g transform="translate(822 518)" fill="none" stroke="#3F8FC9" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="0" y="0" width="34" height="34" rx="10" fill="#EEF0F4" stroke="none"/><g transform="translate(5 5)"><circle cx="7" cy="6" r="2.2"/><circle cx="7" cy="18" r="2.2"/><circle cx="17" cy="12" r="2.2"/><path d="M7 8.2v7.6M7 12h5.2a4.6 4.6 0 0 1 4.6 0"/></g></g>
-    <text x="634" y="592" class="title">Merge</text>
-    <text x="634" y="626" class="body">The pull request can be</text>
-    <text x="634" y="648" class="body">merged only after the AI</text>
-    <text x="634" y="670" class="body">review and a later human</text>
-    <text x="634" y="692" class="body">approval both pass.</text>
+    <g transform="translate(822 518)" fill="none" stroke="#3F8FC9" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="0" y="0" width="34" height="34" rx="10" fill="#EEF0F4" stroke="none"/><g transform="translate(5 5)"><circle cx="12" cy="8" r="3"/><path d="M5.5 19c1.2-3.2 3.4-4.8 6.5-4.8S17.3 15.8 18.5 19"/></g></g>
+    <text x="634" y="592" class="title">Human review, always</text>
+    <text x="634" y="620" class="title">last</text>
+    <text x="634" y="654" class="body">A person is asked to review</text>
+    <text x="634" y="676" class="body">only after AI review passes,</text>
+    <text x="634" y="698" class="body">and must approve after that.</text>
     <rect x="634" y="744" width="75" height="26" rx="13" fill="#7D4A22" opacity="0.16"/>
     <text x="671.5" y="762" class="actor" text-anchor="middle" fill="#7D4A22">HUMAN</text>
+  </g>
+  <g class="stage s7">
+    <rect class="card" x="898" y="500" width="262" height="286" rx="18"/>
+    <rect class="ring s7" x="898" y="500" width="262" height="286" rx="18"/>
+    <circle cx="930" cy="534" r="18" fill="url(#brand)"/>
+    <text x="930" y="540" class="num" text-anchor="middle">8</text>
+    <g transform="translate(1108 518)" fill="none" stroke="#3F8FC9" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="0" y="0" width="34" height="34" rx="10" fill="#EEF0F4" stroke="none"/><g transform="translate(5 5)"><circle cx="7" cy="6" r="2.2"/><circle cx="7" cy="18" r="2.2"/><circle cx="17" cy="12" r="2.2"/><path d="M7 8.2v7.6M7 12h5.2a4.6 4.6 0 0 1 4.6 0"/></g></g>
+    <text x="920" y="592" class="title">Merge</text>
+    <text x="920" y="626" class="body">The pull request can be</text>
+    <text x="920" y="648" class="body">merged only after AI review</text>
+    <text x="920" y="670" class="body">and a later human approval</text>
+    <text x="920" y="692" class="body">both pass.</text>
+    <rect x="920" y="744" width="75" height="26" rx="13" fill="#7D4A22" opacity="0.16"/>
+    <text x="957.5" y="762" class="actor" text-anchor="middle" fill="#7D4A22">HUMAN</text>
   </g>
 </svg>

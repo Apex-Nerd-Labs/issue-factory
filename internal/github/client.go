@@ -164,6 +164,14 @@ func (c *Client) UpdateIssueComment(ctx context.Context, instID int64, owner, re
 	return &out, err
 }
 
+// AddIssueLabel applies a label to an issue.
+func (c *Client) AddIssueLabel(ctx context.Context, instID int64, owner, repo string, issueNum int, label string) error {
+	_, err := c.doJSON(ctx, instID, http.MethodPost,
+		fmt.Sprintf("/repos/%s/%s/issues/%d/labels", owner, repo, issueNum),
+		"", map[string][]string{"labels": {label}}, nil)
+	return err
+}
+
 // RemoveIssueLabel removes a label from an issue (ignores 404).
 func (c *Client) RemoveIssueLabel(ctx context.Context, instID int64, owner, repo string, issueNum int, label string) error {
 	escaped := url.PathEscape(label)

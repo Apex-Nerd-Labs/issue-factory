@@ -16,6 +16,7 @@
 
 Every coding and review run enforces:
 
+- `limits.max_iterations` (default `5`) — Maximum coder -> verifier -> reviewer iterations in the ADK loop (`runner.kind: adk`).
 - `limits.max_steps` (default `25`) — Maximum tool-calling turns per issue run.
 - `limits.max_tokens` (default `150000`) — Maximum cumulative prompt + completion tokens per run.
 - `limits.max_cost_usd` (default `2.00`) — Aborts immediately if estimated or OpenRouter-reported run cost exceeds the cap.
@@ -28,3 +29,15 @@ Every coding and review run enforces:
 - Use a dedicated **regular OpenRouter API key** (never a management/provisioning key) for `OPENROUTER_API_KEY`.
 - Set a **hard monthly credit limit** on that key inside the OpenRouter dashboard as a backstop outside the application.
 - Monitor `issue_factory_tokens_total` and `issue_factory_cost_usd_total` in Prometheus/Grafana.
+
+## ADK Loop Spend Enforcement & `factory:needs-human`
+
+When running with the default Google ADK runner (`runner.kind: adk`), token usage is read from ADK's `UsageMetadata` on every model response (via `AfterModelCallback`) and priced against `openrouter.model_pricing`. Before each new LLM call starts (`BeforeModelCallback`), the runner checks cumulative spend against `limits.max_cost_usd` (default `$2.00`), cumulative tokens against `limits.max_tokens`, and the context deadline against `limits.wall_timeout`.
+
+If the loop stops without resolving (cost cap, max iterations, timeout, or error):
+
+- No branch is pushed and **no pull request is opened**.
+- The factory posts a summary comment on the issue with the exit reason, iterations used, estimated cost, last verifier output, and any unresolved review feedback.
+- The `factory:needs-human` label is auto-created idempotently on the repository and applied to the issue.
+
+Loop telemetry is exported to Prometheus as `issue_factory_loop_exits_total`, `issue_factory_loop_iterations_total`, and `issue_factory_loop_cost_usd_total`.

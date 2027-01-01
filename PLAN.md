@@ -30,3 +30,9 @@ Build `issue-factory`, a self-hosted Go GitHub App service that turns GitHub iss
 ## License
 
 Licensed under `AGPL-3.0-only` (copyright APEX Nerd Labs). See [LICENSE](LICENSE) and [NOTICE](NOTICE).
+
+## Milestone 6: Google ADK Go v2 Loop Runner
+
+- Default `ADKRunner` (`runner.kind: adk`, fallback `openrouter`) using `google.golang.org/adk/v2` (`v2.11.0`) and `openaimodel` in Chat Completions mode against OpenRouter.
+- Three-stage `LoopAgent` (coder -> deterministic non-LLM verifier -> gated AI reviewer) with code-enforced `exit_loop` escalation.
+- Pre-call cost cap (`BeforeModelCallback`), `max_iterations` (default `5`), `wall_timeout`, `factory:needs-human` escalation with no PR, and Prometheus loop metrics.

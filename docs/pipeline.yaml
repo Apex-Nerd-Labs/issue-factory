@@ -13,33 +13,39 @@ stages:
     short: Named for the issue
     icon: branch
     actor: system
-  - id: code
-    title: The AI coding agent does the work
-    description: An AI coding agent reads the repository, makes the change, and runs the allowed checks.
-    short: Writes the change
+  - id: code-verify
+    title: Code and verify loop
+    description: The AI coding agent edits files, then a verifier runs build, test, and lint checks. Failures loop back to the coder.
+    short: Edit and run checks
     icon: code
+    actor: ai
+  - id: loop-review
+    title: Loop AI review
+    description: When checks pass, an AI reviewer inspects the diff. If changes are needed, the loop runs again until approved or limits hit.
+    short: Refine until approved
+    icon: review
     actor: ai
   - id: pull-request
     title: A pull request opens
-    description: The factory opens a pull request that links back to the issue and summarizes the change.
-    short: Change ready to review
+    description: Only after checks are green and the loop review approves does the factory push and open a pull request.
+    short: Ready for PR review
     icon: pull-request
     actor: system
   - id: ai-review
-    title: AI review
-    description: A separate AI reviewer reads the change first and asks for fixes or approves it.
+    title: PR AI review
+    description: The required ai-review check runs on the pull request before any person is notified.
     short: Checked before a person
     icon: review
     actor: ai
   - id: human-review
     title: Human review, always last
-    description: A person is asked to review only after the AI review passes, and must approve after that.
+    description: A person is asked to review only after AI review passes, and must approve after that.
     short: A person has the last word
     icon: person
     actor: human
   - id: merge
     title: Merge
-    description: The pull request can be merged only after the AI review and a later human approval both pass.
+    description: The pull request can be merged only after AI review and a later human approval both pass.
     short: Ready to merge
     icon: merge
     actor: human

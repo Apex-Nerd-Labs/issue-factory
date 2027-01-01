@@ -35,7 +35,12 @@ openrouter:
       prompt_per_1m: 3.00
       completion_per_1m: 15.00
 
+runner:
+  # "adk" (default, Google ADK Go v2 coder->verifier->reviewer loop) or "openrouter" (legacy single loop)
+  kind: "adk"
+
 limits:
+  max_iterations: 5
   max_steps: 25
   max_tokens: 150000
   max_cost_usd: 2.00
@@ -62,6 +67,9 @@ security:
   trigger_label_reject_comment: false
   trigger_label_color: "6f42c1"
   trigger_label_description: "Only maintainers listed in issue-factory config can trigger"
+  needs_human_label: "factory:needs-human"
+  needs_human_label_color: "d93f0b"
+  needs_human_label_description: "Automated factory loop stopped before resolving; human attention needed"
   classification_llm_fallback: false
 
 review:

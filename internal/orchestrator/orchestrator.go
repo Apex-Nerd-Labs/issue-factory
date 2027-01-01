@@ -26,6 +26,7 @@ type GitHubAPI interface {
 	InstallationToken(ctx context.Context, installationID int64) (string, error)
 	CreateIssueComment(ctx context.Context, instID int64, owner, repo string, issueNum int, body string) (*github.Comment, error)
 	UpdateIssueComment(ctx context.Context, instID int64, owner, repo string, commentID int64, body string) (*github.Comment, error)
+	AddIssueLabel(ctx context.Context, instID int64, owner, repo string, issueNum int, label string) error
 	RemoveIssueLabel(ctx context.Context, instID int64, owner, repo string, issueNum int, label string) error
 	EnsureRepoLabel(ctx context.Context, instID int64, owner, repo, name, color, description string) (bool, error)
 	BranchExists(ctx context.Context, instID int64, owner, repo, branch string) (bool, error)
@@ -259,6 +260,7 @@ func (o *Orchestrator) handleIssueJob(ctx context.Context, job *store.Job, p web
 	defer ws.Cleanup()
 
 	model := o.cfg.EffectiveCodingModel(repoCfg)
+	reviewModel := o.cfg.EffectiveReviewModel(repoCfg)
 	res, err := o.runner.RunIssue(ctx, runner.IssueRequest{
 		RepoFullName:    p.RepoFullName,
 		IssueNumber:     p.IssueNumber,
@@ -267,6 +269,8 @@ func (o *Orchestrator) handleIssueJob(ctx context.Context, job *store.Job, p web
 		Labels:          p.IssueLabels,
 		Branch:          branch,
 		Model:           model,
+		ReviewModel:     reviewModel,
+		SkipDocsRule:    !o.cfg.Review.FlagMissingDocsEnabled(),
 		AllowedCommands: allowedCmds,
 		Limits:          o.cfg.Limits,
 		Workspace:       ws,
@@ -274,6 +278,13 @@ func (o *Orchestrator) handleIssueJob(ctx context.Context, job *store.Job, p web
 	if res != nil && o.metrics != nil {
 		o.metrics.AddTokens("coding", model, res.Tokens)
 		o.metrics.AddCostUSD("coding", model, res.CostUSD)
+		if res.ExitReason != "" {
+			o.metrics.RecordLoop(res.ExitReason, res.Iterations, res.CostUSD)
+		}
+	}
+	if res != nil && res.Unresolved {
+		o.handleUnresolvedIssue(ctx, p, branch, res, err, updateStatus)
+		return nil
 	}
 	if err != nil {
 		updateStatus(fmt.Sprintf("`issue-factory` failed on branch `%s`:\n> %v", branch, err))
@@ -607,4 +618,41 @@ func emptyFallback(s, fb string) string {
 		return fb
 	}
 	return s
+}
+
+func (o *Orchestrator) handleUnresolvedIssue(ctx context.Context, p webhook.JobPayload, branch string, res *runner.IssueResult, runErr error, updateStatus func(string)) {
+	label := o.cfg.Security.NeedsHumanLabel
+	if label == "" {
+		label = "factory:needs-human"
+	}
+	color := o.cfg.Security.NeedsHumanLabelColor
+	if color == "" {
+		color = "d93f0b"
+	}
+	desc := o.cfg.Security.NeedsHumanLabelDescription
+	if desc == "" {
+		desc = "Automated factory loop stopped before resolving; human attention needed"
+	}
+	if _, err := o.gh.EnsureRepoLabel(ctx, p.InstallationID, p.Owner, p.Repo, label, color, desc); err != nil {
+		o.logger.Warn("failed to ensure needs-human label", "repo", p.RepoFullName, "label", label, "err", err)
+	}
+	if err := o.gh.AddIssueLabel(ctx, p.InstallationID, p.Owner, p.Repo, p.IssueNumber, label); err != nil {
+		o.logger.Warn("failed to apply needs-human label", "repo", p.RepoFullName, "issue", p.IssueNumber, "label", label, "err", err)
+	}
+
+	var b strings.Builder
+	fmt.Fprintf(&b, "`issue-factory` stopped on branch `%s` without opening a pull request and added `%s`.\n", branch, label)
+	fmt.Fprintf(&b, "- **Exit reason:** `%s`\n", emptyFallback(res.ExitReason, "unresolved"))
+	fmt.Fprintf(&b, "- **Iterations used:** %d\n", res.Iterations)
+	fmt.Fprintf(&b, "- **Estimated cost:** $%.4f (%d tokens)\n", res.CostUSD, res.Tokens)
+	if runErr != nil {
+		fmt.Fprintf(&b, "- **Detail:** %v\n", runErr)
+	}
+	if strings.TrimSpace(res.LastVerifierOutput) != "" {
+		fmt.Fprintf(&b, "\n### Last verifier output\n```\n%s\n```\n", strings.TrimSpace(res.LastVerifierOutput))
+	}
+	if strings.TrimSpace(res.UnresolvedReview) != "" {
+		fmt.Fprintf(&b, "\n### Unresolved AI review feedback\n%s\n", strings.TrimSpace(res.UnresolvedReview))
+	}
+	updateStatus(b.String())
 }
