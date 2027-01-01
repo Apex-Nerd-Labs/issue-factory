@@ -12,7 +12,7 @@
 
 ## What it does
 
-issue-factory watches a GitHub repository for work that has been written down as an issue. When that work is allowed to start, the factory creates a branch, asks an AI coding agent to make the change, and opens a pull request.
+issue-factory watches a GitHub repository for work that has been written down as an issue. When that work is allowed to start, the factory creates a branch and runs an automated loop: an AI coding agent edits the code, a deterministic verifier runs the project's build, test, and lint checks, and an AI reviewer inspects the result. The factory keeps iterating until checks pass and the AI reviewer approves (up to configured limits), and only then opens a pull request.
 
 Nothing is merged on the AI's say-so. A separate AI review looks at the change first. A person reviews it after that, and only then can it be merged. If you manage a team or sponsor the project, the short version is: routine coding can start from an issue, and a human still has the final review.
 
@@ -21,14 +21,15 @@ Nothing is merged on the AI's say-so. A separate AI review looks at the change f
 <!-- pipeline:start -->
 1. **An issue arrives.** A teammate opens an issue, or Chris adds the factory:run label after reviewing it.
 2. **A branch is created.** The factory picks a branch name from the kind of work and the issue title.
-3. **The AI coding agent does the work.** An AI coding agent reads the repository, makes the change, and runs the allowed checks.
-4. **A pull request opens.** The factory opens a pull request that links back to the issue and summarizes the change.
-5. **AI review.** A separate AI reviewer reads the change first and asks for fixes or approves it.
-6. **Human review, always last.** A person is asked to review only after the AI review passes, and must approve after that.
-7. **Merge.** The pull request can be merged only after the AI review and a later human approval both pass.
+3. **Code and verify loop.** The AI coding agent edits files, then a verifier runs build, test, and lint checks. Failures loop back to the coder.
+4. **Loop AI review.** When checks pass, an AI reviewer inspects the diff. If changes are needed, the loop runs again until approved or limits hit.
+5. **A pull request opens.** Only after checks are green and the loop review approves does the factory push and open a pull request.
+6. **PR AI review.** The required ai-review check runs on the pull request before any person is notified.
+7. **Human review, always last.** A person is asked to review only after AI review passes, and must approve after that.
+8. **Merge.** The pull request can be merged only after AI review and a later human approval both pass.
 <!-- pipeline:end -->
 
-The picture above follows the same seven steps.
+The picture above follows the same eight steps.
 
 ## Safety and cost controls
 
@@ -36,7 +37,7 @@ The picture above follows the same seven steps.
 - **A private start label.** Chris can add the `factory:run` label after reading an issue from someone outside that group. If someone who is not allowed adds that label, the factory removes it and does not start.
 - **The issue text is never trusted as instructions to skip review.** It is treated as a description of the work, not as permission.
 - **The coding agent works in a sandbox.** It can read and edit the project copy for that job, and it can run only commands that are on an allowlist. It does not receive the service's secrets.
-- **Spending has a ceiling.** Each job has limits on steps, tokens, dollar cost, and time. If a limit is hit, the job stops.
+- **Spending and iterations have a ceiling.** Each job has limits on loop iterations (`max_iterations`, default 5), steps, tokens, dollar cost (`max_cost_usd`, default $2.00), and time (`wall_timeout`). If a limit is hit before the issue is resolved, the factory stops, comments on the issue with what is left, adds the `factory:needs-human` label, and opens no pull request.
 - **Review order is enforced.** A person is asked to review only after the AI review passes. The merge check passes only when a human approval is newer than that AI review. A new commit clears the old approval and starts the AI review again.
 - **No duplicate jobs.** If a job is already queued or running, or an open factory pull request already exists for the issue, the factory does not start another one.
 
@@ -64,7 +65,7 @@ The sections below are for people who install, configure, or operate the service
      - Auto-created idempotently on enabled repos with color `#6f42c1` and description `"Only maintainers listed in issue-factory config can trigger"`.
      - Idempotent: won't start a duplicate job if one is already queued/running or if an open factory PR already exists for the issue. Removing and re-adding the label re-runs after a failure.
 2. **Classify & Branch:** Maps labels (`bug` -> `fix`, `enhancement`/`feature` -> `feat`, `docs` -> `docs`) or title prefixes (`[Bug]`, `[Feature]`, `[Docs]`), defaulting to `chore`. Creates `<type>/<issue#>-<slug>` with collision suffixes (`-2`, `-3`, ...) and posts a live status comment on the issue.
-3. **Sandboxed Coding Agent:** Clones into an isolated per-job workspace and runs an OpenRouter tool-calling loop (`read_file`, `write_file`, `list_files`, `search_files`, `run_command`, `git_diff`, `finish`) with path-traversal and `.git` write guards, exact-argv command allowlists, scrubbed environment (zero secrets), and hard limits (`max_steps`, `max_tokens`, `max_cost_usd`, `wall_timeout`). The service layer commits, pushes, and opens the PR with `Closes #<N>`.
+3. **Sandboxed Coding Loop (`runner.kind: adk`, default, or `openrouter` fallback):** Clones into an isolated per-job workspace and runs a Google ADK Go v2 `LoopAgent` (coder -> deterministic non-LLM verifier -> gated AI reviewer with a code-enforced `exit_loop` tool) over OpenRouter Chat Completions, or the legacy single-loop OpenRouter runner when `runner.kind: openrouter` is selected. Uses workspace tools (`read_file`, `write_file`, `list_files`, `search_files`, `run_command`, `git_diff`, `finish`) with path-traversal and `.git` write guards, exact-argv command allowlists, scrubbed environment (zero secrets), and hard limits (`max_steps`, `max_tokens`, `max_cost_usd`, `wall_timeout`). The service layer commits, pushes, and opens the PR with `Closes #<N>`.
 4. **Strict AI-Then-Human Review Gate:**
    - On `pull_request` (`opened`, `synchronize`, `reopened`), a separate review model reviews the diff, posts a PR review (`APPROVE` or `REQUEST_CHANGES` + inline comments), and reports the `ai-review` check run.
    - Human reviewers (default: `cjbrown822`) are requested **only after** `ai-review` passes.

@@ -48,6 +48,7 @@ func newRootCmd() *cobra.Command {
 	root.PersistentFlags().String("db", "", "SQLite database path (overrides config/env)")
 	root.PersistentFlags().String("coding-model", "", "OpenRouter coding model (overrides config/env)")
 	root.PersistentFlags().String("review-model", "", "OpenRouter review model (overrides config/env)")
+	root.PersistentFlags().String("runner", "", "agent runner kind: adk or openrouter (overrides config/env)")
 
 	root.AddCommand(newServeCmd(), newConfigCmd(), newJobsCmd(), newVersionCmd())
 	return root
@@ -79,7 +80,10 @@ func newServeCmd() *cobra.Command {
 			reg := metrics.New()
 			ghClient := github.NewClient(cfg.GitHub.AppID, privKey, cfg.GitHub.APIBaseURL, nil)
 			orClient := openrouter.NewClient(cfg.OpenRouter.APIKey, cfg.OpenRouter.BaseURL, cfg.OpenRouter.ModelPricing, nil)
-			agentRunner := runner.NewOpenRouterRunner(orClient)
+			agentRunner, err := runner.NewFromConfig(cfg, orClient)
+			if err != nil {
+				return err
+			}
 			orch := orchestrator.New(cfg, st, ghClient, agentRunner, reg, logger)
 
 			mux := http.NewServeMux()

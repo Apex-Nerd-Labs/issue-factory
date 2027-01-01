@@ -10,25 +10,31 @@ import (
 
 // Registry collects issue-factory Prometheus metrics without external deps.
 type Registry struct {
-	mu             sync.Mutex
-	jobsTotal      map[string]int64
-	jobDurationSum map[string]float64
-	jobDurationCnt map[string]int64
-	tokensTotal    map[string]int64
-	costUSDTotal   map[string]float64
-	reviewsTotal   map[string]int64
-	webhooksTotal  map[string]int64
+	mu                  sync.Mutex
+	jobsTotal           map[string]int64
+	jobDurationSum      map[string]float64
+	jobDurationCnt      map[string]int64
+	tokensTotal         map[string]int64
+	costUSDTotal        map[string]float64
+	reviewsTotal        map[string]int64
+	webhooksTotal       map[string]int64
+	loopIterationsTotal map[string]int64
+	loopCostUSDTotal    map[string]float64
+	loopExitsTotal      map[string]int64
 }
 
 func New() *Registry {
 	return &Registry{
-		jobsTotal:      map[string]int64{},
-		jobDurationSum: map[string]float64{},
-		jobDurationCnt: map[string]int64{},
-		tokensTotal:    map[string]int64{},
-		costUSDTotal:   map[string]float64{},
-		reviewsTotal:   map[string]int64{},
-		webhooksTotal:  map[string]int64{},
+		jobsTotal:           map[string]int64{},
+		jobDurationSum:      map[string]float64{},
+		jobDurationCnt:      map[string]int64{},
+		tokensTotal:         map[string]int64{},
+		costUSDTotal:        map[string]float64{},
+		reviewsTotal:        map[string]int64{},
+		webhooksTotal:       map[string]int64{},
+		loopIterationsTotal: map[string]int64{},
+		loopCostUSDTotal:    map[string]float64{},
+		loopExitsTotal:      map[string]int64{},
 	}
 }
 
@@ -77,6 +83,22 @@ func (r *Registry) IncWebhook(event, result string) {
 }
 
 // Handler serves Prometheus text exposition format 0.0.4.
+
+func (r *Registry) RecordLoop(exitReason string, iterations int, costUSD float64) {
+	if exitReason == "" {
+		exitReason = "unknown"
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.loopExitsTotal[fmt.Sprintf("reason=%q", exitReason)]++
+	if iterations > 0 {
+		r.loopIterationsTotal[fmt.Sprintf("exit_reason=%q", exitReason)] += int64(iterations)
+	}
+	if costUSD > 0 {
+		r.loopCostUSDTotal[fmt.Sprintf("exit_reason=%q", exitReason)] += costUSD
+	}
+}
+
 func (r *Registry) Handler() http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
 		w.Header().Set("Content-Type", "text/plain; version=0.0.4; charset=utf-8")
@@ -119,5 +141,8 @@ func (r *Registry) Render() string {
 	writeFloat("issue_factory_cost_usd_total", "Total LLM cost in USD.", r.costUSDTotal)
 	writeInt("issue_factory_reviews_total", "Total PR review outcomes.", r.reviewsTotal)
 	writeInt("issue_factory_webhooks_total", "Total GitHub webhook deliveries handled.", r.webhooksTotal)
+	writeInt("issue_factory_loop_exits_total", "Total coding loop exits by reason.", r.loopExitsTotal)
+	writeInt("issue_factory_loop_iterations_total", "Total coding loop iterations by exit reason.", r.loopIterationsTotal)
+	writeFloat("issue_factory_loop_cost_usd_total", "Total coding loop OpenRouter cost USD by exit reason.", r.loopCostUSDTotal)
 	return b.String()
 }

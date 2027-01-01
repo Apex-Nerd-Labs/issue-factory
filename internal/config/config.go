@@ -21,6 +21,7 @@ type Config struct {
 	Database   DatabaseConfig   `yaml:"database"`
 	GitHub     GitHubConfig     `yaml:"github"`
 	OpenRouter OpenRouterConfig `yaml:"openrouter"`
+	Runner     RunnerConfig     `yaml:"runner"`
 	Limits     LimitsConfig     `yaml:"limits"`
 	Security   SecurityConfig   `yaml:"security"`
 	Review     ReviewConfig     `yaml:"review"`
@@ -64,7 +65,13 @@ type OpenRouterConfig struct {
 	ModelPricing    map[string]ModelPrice `yaml:"model_pricing"`
 }
 
+type RunnerConfig struct {
+	// Kind selects the coding/review runner implementation: "adk" (default) or "openrouter".
+	Kind string `yaml:"kind"`
+}
+
 type LimitsConfig struct {
+	MaxIterations       int           `yaml:"max_iterations"`
 	MaxSteps            int           `yaml:"max_steps"`
 	MaxTokens           int           `yaml:"max_tokens"`
 	MaxCostUSD          float64       `yaml:"max_cost_usd"`
@@ -77,13 +84,16 @@ type LimitsConfig struct {
 }
 
 type SecurityConfig struct {
-	AuthorAssociations        []string `yaml:"author_associations"`
-	TriggerLabel              string   `yaml:"trigger_label"`
-	TriggerLabelUsers         []string `yaml:"trigger_label_users"`
-	TriggerLabelRejectComment bool     `yaml:"trigger_label_reject_comment"`
-	TriggerLabelColor         string   `yaml:"trigger_label_color"`
-	TriggerLabelDescription   string   `yaml:"trigger_label_description"`
-	ClassificationLLMFallback bool     `yaml:"classification_llm_fallback"`
+	AuthorAssociations         []string `yaml:"author_associations"`
+	TriggerLabel               string   `yaml:"trigger_label"`
+	TriggerLabelUsers          []string `yaml:"trigger_label_users"`
+	TriggerLabelRejectComment  bool     `yaml:"trigger_label_reject_comment"`
+	TriggerLabelColor          string   `yaml:"trigger_label_color"`
+	TriggerLabelDescription    string   `yaml:"trigger_label_description"`
+	NeedsHumanLabel            string   `yaml:"needs_human_label"`
+	NeedsHumanLabelColor       string   `yaml:"needs_human_label_color"`
+	NeedsHumanLabelDescription string   `yaml:"needs_human_label_description"`
+	ClassificationLLMFallback  bool     `yaml:"classification_llm_fallback"`
 }
 
 type ReviewConfig struct {
@@ -148,7 +158,11 @@ func DefaultConfig() *Config {
 				"qwen/qwen3-coder":            {PromptPer1M: 0.30, CompletionPer1M: 1.00},
 			},
 		},
+		Runner: RunnerConfig{
+			Kind: "adk",
+		},
 		Limits: LimitsConfig{
+			MaxIterations:       5,
 			MaxSteps:            25,
 			MaxTokens:           150000,
 			MaxCostUSD:          2.00,
@@ -160,13 +174,16 @@ func DefaultConfig() *Config {
 			RetryBaseBackoff:    10 * time.Second,
 		},
 		Security: SecurityConfig{
-			AuthorAssociations:        []string{"OWNER", "MEMBER", "COLLABORATOR"},
-			TriggerLabel:              "factory:run",
-			TriggerLabelUsers:         []string{"cjbrown822"},
-			TriggerLabelRejectComment: false,
-			TriggerLabelColor:         "6f42c1",
-			TriggerLabelDescription:   "Only maintainers listed in issue-factory config can trigger",
-			ClassificationLLMFallback: false,
+			AuthorAssociations:         []string{"OWNER", "MEMBER", "COLLABORATOR"},
+			TriggerLabel:               "factory:run",
+			TriggerLabelUsers:          []string{"cjbrown822"},
+			TriggerLabelRejectComment:  false,
+			TriggerLabelColor:          "6f42c1",
+			TriggerLabelDescription:    "Only maintainers listed in issue-factory config can trigger",
+			NeedsHumanLabel:            "factory:needs-human",
+			NeedsHumanLabelColor:       "d93f0b",
+			NeedsHumanLabelDescription: "Automated factory loop stopped before resolving; human attention needed",
+			ClassificationLLMFallback:  false,
 		},
 		Review: ReviewConfig{
 			HumanReviewers:          []string{"cjbrown822"},
@@ -274,6 +291,12 @@ func applyEnv(c *Config) {
 	setStr("OPENROUTER_BASE_URL", &c.OpenRouter.BaseURL)
 	setStr("ISSUE_FACTORY_CODING_MODEL", &c.OpenRouter.CodingModel)
 	setStr("ISSUE_FACTORY_REVIEW_MODEL", &c.OpenRouter.ReviewModel)
+	setStr("ISSUE_FACTORY_RUNNER_KIND", &c.Runner.Kind)
+	if raw := strings.TrimSpace(os.Getenv("ISSUE_FACTORY_MAX_ITERATIONS")); raw != "" {
+		if n, err := strconv.Atoi(raw); err == nil {
+			c.Limits.MaxIterations = n
+		}
+	}
 	setStr("ISSUE_FACTORY_WORKSPACE_DIR", &c.Workspace.BaseDir)
 	setStr("ISSUE_FACTORY_WORKSPACE_MODE", &c.Workspace.Mode)
 }
@@ -292,6 +315,7 @@ func applyFlags(c *Config, flags *pflag.FlagSet) {
 	flagStr("db", &c.Database.Path)
 	flagStr("coding-model", &c.OpenRouter.CodingModel)
 	flagStr("review-model", &c.OpenRouter.ReviewModel)
+	flagStr("runner", &c.Runner.Kind)
 }
 
 // ResolveSecretFiles loads secrets from *_file fields if direct values are empty.
@@ -332,6 +356,16 @@ func (c *Config) Validate() error {
 	}
 	if c.OpenRouter.APIKey == "" {
 		return errors.New("openrouter.api_key (or OPENROUTER_API_KEY) is required")
+	}
+	c.Runner.Kind = strings.ToLower(strings.TrimSpace(c.Runner.Kind))
+	if c.Runner.Kind == "" {
+		c.Runner.Kind = "adk"
+	}
+	if c.Runner.Kind != "adk" && c.Runner.Kind != "openrouter" {
+		return fmt.Errorf("runner.kind must be 'adk' or 'openrouter' (got %q)", c.Runner.Kind)
+	}
+	if c.Limits.MaxIterations <= 0 {
+		return errors.New("limits.max_iterations must be positive")
 	}
 	if c.Limits.MaxSteps <= 0 || c.Limits.MaxTokens <= 0 || c.Limits.MaxCostUSD <= 0 {
 		return errors.New("limits max_steps, max_tokens, and max_cost_usd must be positive")
