@@ -1,0 +1,19 @@
+# Local Ollama example (OpenAI-compatible endpoint, no API key required, explicit price: 0).
+# Start Ollama locally and pull the configured models before running:
+#   issue-factory llm test --config docs/examples/ollama.yaml --agent coder
+llm:
+  coder:
+    provider: "openai"
+    base_url: "http://localhost:11434/v1"
+    model: "qwen2.5-coder:32b"
+    api_mode: "chat_completions"
+  reviewer:
+    provider: "openai"
+    base_url: "http://localhost:11434/v1"
+    model: "llama3.3:70b"
+    api_mode: "chat_completions"
+  pricing:
+    "openai/qwen2.5-coder:32b":
+      price: 0
+    "openai/llama3.3:70b":
+      price: 0

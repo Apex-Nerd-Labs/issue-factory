@@ -13,12 +13,12 @@ import (
 	"google.golang.org/adk/v2/agent/llmagent"
 	"google.golang.org/adk/v2/agent/workflowagents/loopagent"
 	"google.golang.org/adk/v2/model"
-	"google.golang.org/adk/v2/model/openaimodel"
 	adkrunner "google.golang.org/adk/v2/runner"
 	"google.golang.org/adk/v2/session"
 	"google.golang.org/adk/v2/tool"
 	"google.golang.org/adk/v2/tool/functiontool"
 	"google.golang.org/genai"
+	"net/http"
 
 	"github.com/apex-nerd-labs/issue-factory/internal/config"
 	"github.com/apex-nerd-labs/issue-factory/internal/openrouter"
@@ -36,9 +36,16 @@ type ModelFactory func(ctx context.Context, modelName string) (model.LLM, error)
 
 // ADKConfig configures ADKRunner.
 type ADKConfig struct {
-	APIKey       string
-	BaseURL      string
+	// Legacy OpenRouter fallback fields (used when Coder/Reviewer Provider is empty).
+	APIKey  string
+	BaseURL string
+
+	// Per-agent provider configs (coder and reviewer may use different providers).
+	Coder    config.AgentLLMConfig
+	Reviewer config.AgentLLMConfig
+
 	Pricing      map[string]config.ModelPrice
+	HTTPClient   *http.Client
 	ModelFactory ModelFactory
 }
 
@@ -47,10 +54,10 @@ type ADKRunner struct {
 	cfg ADKConfig
 }
 
-// NewADKRunner creates an ADK-backed Runner talking to OpenRouter via openaimodel Chat Completions.
+// NewADKRunner creates an ADK-backed Runner supporting OpenAI-compatible, OpenRouter, and Anthropic-compatible endpoints.
 func NewADKRunner(cfg ADKConfig) *ADKRunner {
 	if strings.TrimSpace(cfg.BaseURL) == "" {
-		cfg.BaseURL = "https://openrouter.ai/api/v1"
+		cfg.BaseURL = config.DefaultOpenRouterBaseURL
 	}
 	if cfg.Pricing == nil {
 		cfg.Pricing = map[string]config.ModelPrice{}
@@ -67,9 +74,11 @@ func NewFromConfig(cfg *config.Config, orClient *openrouter.Client) (Runner, err
 	switch kind {
 	case "adk":
 		return NewADKRunner(ADKConfig{
-			APIKey:  cfg.OpenRouter.APIKey,
-			BaseURL: cfg.OpenRouter.BaseURL,
-			Pricing: cfg.OpenRouter.ModelPricing,
+			APIKey:   cfg.OpenRouter.APIKey,
+			BaseURL:  cfg.OpenRouter.BaseURL,
+			Coder:    cfg.EffectiveCoderLLM(nil),
+			Reviewer: cfg.EffectiveReviewerLLM(nil),
+			Pricing:  cfg.EffectivePricingMap(),
 		}), nil
 	case "openrouter":
 		if orClient == nil {
@@ -81,15 +90,43 @@ func NewFromConfig(cfg *config.Config, orClient *openrouter.Client) (Runner, err
 	}
 }
 
-func (r *ADKRunner) buildModel(ctx context.Context, modelName string) (model.LLM, error) {
-	if r.cfg.ModelFactory != nil {
-		return r.cfg.ModelFactory(ctx, modelName)
+func (r *ADKRunner) resolveAgentConfig(role, modelOverride string) config.AgentLLMConfig {
+	var a config.AgentLLMConfig
+	if role == "reviewer" {
+		a = r.cfg.Reviewer
+	} else {
+		a = r.cfg.Coder
 	}
-	return openaimodel.NewModel(ctx, modelName, &openaimodel.ClientConfig{
-		APIKey:  r.cfg.APIKey,
-		BaseURL: r.cfg.BaseURL,
-		API:     openaimodel.APIChatCompletions,
-	})
+	if strings.TrimSpace(a.Provider) == "" {
+		a.Provider = config.ProviderOpenRouter
+		if strings.TrimSpace(a.BaseURL) == "" {
+			a.BaseURL = r.cfg.BaseURL
+		}
+		if strings.TrimSpace(a.APIKey) == "" {
+			a.APIKey = r.cfg.APIKey
+		}
+		if strings.TrimSpace(a.APIMode) == "" {
+			a.APIMode = config.APIModeChatCompletions
+		}
+	}
+	if strings.TrimSpace(modelOverride) != "" {
+		a.Model = strings.TrimSpace(modelOverride)
+	}
+	if strings.TrimSpace(a.Model) == "" {
+		if role == "reviewer" {
+			a.Model = "openai/gpt-4.1-mini"
+		} else {
+			a.Model = "qwen/qwen3-coder"
+		}
+	}
+	return a
+}
+
+func (r *ADKRunner) buildAgentModel(ctx context.Context, agentCfg config.AgentLLMConfig) (model.LLM, error) {
+	if r.cfg.ModelFactory != nil {
+		return r.cfg.ModelFactory(ctx, agentCfg.Model)
+	}
+	return BuildADKModel(ctx, agentCfg, r.cfg.HTTPClient)
 }
 
 type costTracker struct {
@@ -137,19 +174,21 @@ func (t *costTracker) beforeModel(ctx agent.Context, _ *model.LLMRequest) (*mode
 	return nil, nil
 }
 
-func (t *costTracker) afterModel(modelName string) llmagent.AfterModelCallback {
+func (t *costTracker) afterModel(provider, modelName string) llmagent.AfterModelCallback {
 	return func(_ agent.Context, resp *model.LLMResponse, respErr error) (*model.LLMResponse, error) {
 		if respErr != nil || resp == nil || resp.Partial || resp.UsageMetadata == nil {
 			return nil, nil
 		}
-		t.record(modelName, resp.UsageMetadata)
+		if err := t.record(provider, modelName, resp.UsageMetadata); err != nil {
+			return nil, err
+		}
 		return nil, nil
 	}
 }
 
-func (t *costTracker) record(modelName string, usage *genai.GenerateContentResponseUsageMetadata) {
+func (t *costTracker) record(provider, modelName string, usage *genai.GenerateContentResponseUsageMetadata) error {
 	if usage == nil {
-		return
+		return nil
 	}
 	prompt := int(usage.PromptTokenCount)
 	completion := int(usage.CandidatesTokenCount)
@@ -161,11 +200,11 @@ func (t *costTracker) record(modelName string, usage *genai.GenerateContentRespo
 		prompt = total
 	}
 
-	p, ok := t.pricing[modelName]
+	p, ok := ResolveModelPrice(t.pricing, provider, modelName)
 	if !ok {
-		p = config.ModelPrice{PromptPer1M: 0.50, CompletionPer1M: 1.50}
+		return fmt.Errorf("%w: %s (add under llm.pricing; use price: 0 for local models)", ErrMissingModelPrice, config.PricingKey(provider, modelName))
 	}
-	deltaCost := (float64(prompt)/1_000_000.0)*p.PromptPer1M + (float64(completion)/1_000_000.0)*p.CompletionPer1M
+	deltaCost := ComputeCostUSD(p, prompt, completion)
 
 	t.mu.Lock()
 	defer t.mu.Unlock()
@@ -173,6 +212,7 @@ func (t *costTracker) record(modelName string, usage *genai.GenerateContentRespo
 	t.completionTokens += completion
 	t.totalTokens += total
 	t.costUSD += deltaCost
+	return nil
 }
 
 func (t *costTracker) snapshot() (steps, tokens int, cost float64, capExceeded bool) {
@@ -275,22 +315,23 @@ func (r *ADKRunner) RunIssue(ctx context.Context, req IssueRequest) (*IssueResul
 		defer cancel()
 	}
 
-	codingModelName := req.Model
-	if codingModelName == "" {
-		codingModelName = "qwen/qwen3-coder"
+	coderCfg := r.resolveAgentConfig("coder", req.Model)
+	reviewerCfg := r.resolveAgentConfig("reviewer", req.ReviewModel)
+
+	if _, ok := ResolveModelPrice(r.cfg.Pricing, coderCfg.Provider, coderCfg.Model); !ok {
+		return nil, fmt.Errorf("%w: coder %s (add under llm.pricing; use price: 0 for local models)", ErrMissingModelPrice, config.PricingKey(coderCfg.Provider, coderCfg.Model))
 	}
-	reviewModelName := req.ReviewModel
-	if reviewModelName == "" {
-		reviewModelName = "openai/gpt-4.1-mini"
+	if _, ok := ResolveModelPrice(r.cfg.Pricing, reviewerCfg.Provider, reviewerCfg.Model); !ok {
+		return nil, fmt.Errorf("%w: reviewer %s (add under llm.pricing; use price: 0 for local models)", ErrMissingModelPrice, config.PricingKey(reviewerCfg.Provider, reviewerCfg.Model))
 	}
 
-	codingLLM, err := r.buildModel(ctx, codingModelName)
+	codingLLM, err := r.buildAgentModel(ctx, coderCfg)
 	if err != nil {
-		return nil, fmt.Errorf("init ADK coding model %q: %w", codingModelName, err)
+		return nil, fmt.Errorf("init ADK coding model %s/%s: %w", coderCfg.Provider, coderCfg.Model, err)
 	}
-	reviewLLM, err := r.buildModel(ctx, reviewModelName)
+	reviewLLM, err := r.buildAgentModel(ctx, reviewerCfg)
 	if err != nil {
-		return nil, fmt.Errorf("init ADK review model %q: %w", reviewModelName, err)
+		return nil, fmt.Errorf("init ADK review model %s/%s: %w", reviewerCfg.Provider, reviewerCfg.Model, err)
 	}
 
 	tracker := newCostTracker(r.cfg.Pricing, req.Limits)
@@ -310,7 +351,7 @@ func (r *ADKRunner) RunIssue(ctx context.Context, req IssueRequest) (*IssueResul
 			return buildCoderInstruction(req, state), nil
 		},
 		BeforeModelCallbacks: []llmagent.BeforeModelCallback{tracker.beforeModel},
-		AfterModelCallbacks:  []llmagent.AfterModelCallback{tracker.afterModel(codingModelName)},
+		AfterModelCallbacks:  []llmagent.AfterModelCallback{tracker.afterModel(coderCfg.Provider, coderCfg.Model)},
 	})
 	if err != nil {
 		return nil, fmt.Errorf("create coder agent: %w", err)
@@ -351,7 +392,7 @@ func (r *ADKRunner) RunIssue(ctx context.Context, req IssueRequest) (*IssueResul
 			return buildLoopReviewerInstruction(req, diff), nil
 		},
 		BeforeModelCallbacks: []llmagent.BeforeModelCallback{tracker.beforeModel},
-		AfterModelCallbacks:  []llmagent.AfterModelCallback{tracker.afterModel(reviewModelName)},
+		AfterModelCallbacks:  []llmagent.AfterModelCallback{tracker.afterModel(reviewerCfg.Provider, reviewerCfg.Model)},
 	})
 	if err != nil {
 		return nil, fmt.Errorf("create reviewer agent: %w", err)
@@ -475,13 +516,13 @@ func (r *ADKRunner) RunReview(ctx context.Context, req ReviewRequest) (*ReviewRe
 		defer cancel()
 	}
 
-	modelName := req.Model
-	if modelName == "" {
-		modelName = "openai/gpt-4.1-mini"
+	reviewerCfg := r.resolveAgentConfig("reviewer", req.Model)
+	if _, ok := ResolveModelPrice(r.cfg.Pricing, reviewerCfg.Provider, reviewerCfg.Model); !ok {
+		return nil, fmt.Errorf("%w: reviewer %s (add under llm.pricing; use price: 0 for local models)", ErrMissingModelPrice, config.PricingKey(reviewerCfg.Provider, reviewerCfg.Model))
 	}
-	llm, err := r.buildModel(ctx, modelName)
+	llm, err := r.buildAgentModel(ctx, reviewerCfg)
 	if err != nil {
-		return nil, fmt.Errorf("init ADK review model %q: %w", modelName, err)
+		return nil, fmt.Errorf("init ADK review model %s/%s: %w", reviewerCfg.Provider, reviewerCfg.Model, err)
 	}
 
 	tracker := newCostTracker(r.cfg.Pricing, req.Limits)
@@ -496,7 +537,7 @@ func (r *ADKRunner) RunReview(ctx context.Context, req ReviewRequest) (*ReviewRe
 			return sysPrompt, nil
 		},
 		BeforeModelCallbacks: []llmagent.BeforeModelCallback{tracker.beforeModel},
-		AfterModelCallbacks:  []llmagent.AfterModelCallback{tracker.afterModel(modelName)},
+		AfterModelCallbacks:  []llmagent.AfterModelCallback{tracker.afterModel(reviewerCfg.Provider, reviewerCfg.Model)},
 	})
 	if err != nil {
 		return nil, fmt.Errorf("create PR review agent: %w", err)

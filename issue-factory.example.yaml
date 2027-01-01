@@ -35,6 +35,32 @@ openrouter:
       prompt_per_1m: 3.00
       completion_per_1m: 15.00
 
+# Per-agent LLM provider configuration (optional; omitted fields inherit from openrouter.*).
+# Supported providers: "openrouter" (OpenAI preset), "openai" (chat_completions | responses), "anthropic".
+# See docs/examples/{openrouter,anthropic,ollama}.yaml for standalone provider presets.
+# Every configured model MUST have a price entry below (or under openrouter.model_pricing);
+# startup and 'config check' fail closed if a model has no price. Use price: 0 for local models.
+llm:
+  coder:
+    provider: "openrouter"
+    base_url: "https://openrouter.ai/api/v1"
+    api_key_env: "OPENROUTER_API_KEY"
+    model: "qwen/qwen3-coder"
+    api_mode: "chat_completions"
+  reviewer:
+    provider: "openrouter"
+    base_url: "https://openrouter.ai/api/v1"
+    api_key_env: "OPENROUTER_API_KEY"
+    model: "openai/gpt-4.1-mini"
+    api_mode: "chat_completions"
+  pricing:
+    "openrouter/qwen/qwen3-coder":
+      prompt_per_1m: 0.30
+      completion_per_1m: 1.00
+    "openrouter/openai/gpt-4.1-mini":
+      prompt_per_1m: 0.40
+      completion_per_1m: 1.60
+
 runner:
   # "adk" (default, Google ADK Go v2 coder->verifier->reviewer loop) or "openrouter" (legacy single loop)
   kind: "adk"

@@ -1,0 +1,22 @@
+# Anthropic Messages API example (native ADK anthropicmodel).
+# Export ANTHROPIC_API_KEY or set api_key_file before running.
+llm:
+  coder:
+    provider: "anthropic"
+    base_url: "https://api.anthropic.com"
+    api_key_env: "ANTHROPIC_API_KEY"
+    model: "claude-sonnet-4-6"
+    max_tokens: 8192
+  reviewer:
+    provider: "anthropic"
+    base_url: "https://api.anthropic.com"
+    api_key_env: "ANTHROPIC_API_KEY"
+    model: "claude-haiku-4-5"
+    max_tokens: 4096
+  pricing:
+    "anthropic/claude-sonnet-4-6":
+      prompt_per_1m: 3.00
+      completion_per_1m: 15.00
+    "anthropic/claude-haiku-4-5":
+      prompt_per_1m: 0.80
+      completion_per_1m: 4.00

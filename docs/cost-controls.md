@@ -41,3 +41,21 @@ If the loop stops without resolving (cost cap, max iterations, timeout, or error
 - The `factory:needs-human` label is auto-created idempotently on the repository and applied to the issue.
 
 Loop telemetry is exported to Prometheus as `issue_factory_loop_exits_total`, `issue_factory_loop_iterations_total`, and `issue_factory_loop_cost_usd_total`.
+
+## Per-Provider Pricing & Fail-Closed Cap
+
+Every agent (`llm.coder` and `llm.reviewer`, plus any per-repo model overrides) can point to its own `openrouter`, `openai`, or `anthropic` endpoint. Pricing is configured per `<provider>/<model>` under `llm.pricing` (with backward-compatible fallback to `openrouter.model_pricing`):
+
+```yaml
+llm:
+  pricing:
+    "anthropic/claude-sonnet-4-6":
+      prompt_per_1m: 3.00
+      completion_per_1m: 15.00
+    "openai/qwen2.5-coder:32b":
+      price: 0 # explicit opt-in for free/local models such as Ollama
+```
+
+- **Fail closed:** If any configured model has no price entry, `issue-factory serve`, `issue-factory config check`, `issue-factory llm test`, and the ADK runner refuse to start with an error naming the exact missing `<provider>/<model>` key. The factory never runs uncapped or guesses an unknown model's price.
+- **Explicit zero for local models:** Set `price: 0` (or `prompt_per_1m: 0` and `completion_per_1m: 0`) so local endpoints like Ollama are a deliberate choice. Negative prices are rejected.
+- **Smoke-test cost and latency:** Run `issue-factory llm test --agent coder [--tools]` or `--agent reviewer` to verify connectivity, time to first token (TTFT), total latency, token usage, and computed USD cost before enabling webhooks.
