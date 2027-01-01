@@ -37,7 +37,7 @@ The picture above follows the same eight steps.
 - **A private start label.** Chris can add the `factory:run` label after reading an issue from someone outside that group. If someone who is not allowed adds that label, the factory removes it and does not start.
 - **The issue text is never trusted as instructions to skip review.** It is treated as a description of the work, not as permission.
 - **The coding agent works in a sandbox.** It can read and edit the project copy for that job, and it can run only commands that are on an allowlist. It does not receive the service's secrets.
-- **Spending and iterations have a ceiling.** Each job has limits on loop iterations (`max_iterations`, default 5), steps, tokens, dollar cost (`max_cost_usd`, default $2.00), and time (`wall_timeout`). If a limit is hit before the issue is resolved, the factory stops, comments on the issue with what is left, adds the `factory:needs-human` label, and opens no pull request.
+- **Spending and iterations have a ceiling.** Each job has limits on loop iterations (`max_iterations`, default 5), steps, tokens, dollar cost (`max_cost_usd`, default $2.00), and time (`wall_timeout`). If a limit is hit before the issue is resolved, the factory stops, comments on the issue with what is left, adds the `factory:needs-human` label, and opens no pull request. Every configured AI model must have a price in config (or an explicit `price: 0` for a local model); the factory refuses to start if a model's price is missing so it can never run uncapped.
 - **Review order is enforced.** A person is asked to review only after the AI review passes. The merge check passes only when a human approval is newer than that AI review. A new commit clears the old approval and starts the AI review again.
 - **No duplicate jobs.** If a job is already queued or running, or an open factory pull request already exists for the issue, the factory does not start another one.
 
@@ -55,6 +55,23 @@ The sections below are for people who install, configure, or operate the service
 
 **issue-factory** is a self-hosted Go GitHub App service that turns GitHub issues into reviewed pull requests with a strict two-stage review gate: **AI review first (`ai-review`), then human review (`review-order`)** — always in that order.
 
+### LLM providers & smoke testing
+
+Each agent (`llm.coder` and `llm.reviewer`) can use its own provider, base URL, API key source (`api_key_env` or `api_key_file`), and model:
+
+- **`openrouter`** (default preset of `openai`, base URL `https://openrouter.ai/api/v1`, defaults: `qwen/qwen3-coder` and `openai/gpt-4.1-mini`).
+- **`openai`** (any OpenAI-compatible endpoint such as OpenAI, Ollama, or vLLM; `api_mode: chat_completions | responses`).
+- **`anthropic`** (any Anthropic Messages-compatible endpoint via ADK's native `anthropicmodel`).
+
+Standalone example configs live in [`docs/examples/openrouter.yaml`](docs/examples/openrouter.yaml), [`docs/examples/anthropic.yaml`](docs/examples/anthropic.yaml), and [`docs/examples/ollama.yaml`](docs/examples/ollama.yaml).
+
+Verify provider connectivity, tool calling, TTFT, latency, usage, and computed cost before starting the webhook server:
+
+```bash
+issue-factory llm test --config issue-factory.yaml --agent coder
+issue-factory llm test --config issue-factory.yaml --agent reviewer --tools
+```
+
 ### Trigger and pipeline details
 
 1. **Trigger (two ways):**
@@ -65,7 +82,7 @@ The sections below are for people who install, configure, or operate the service
      - Auto-created idempotently on enabled repos with color `#6f42c1` and description `"Only maintainers listed in issue-factory config can trigger"`.
      - Idempotent: won't start a duplicate job if one is already queued/running or if an open factory PR already exists for the issue. Removing and re-adding the label re-runs after a failure.
 2. **Classify & Branch:** Maps labels (`bug` -> `fix`, `enhancement`/`feature` -> `feat`, `docs` -> `docs`) or title prefixes (`[Bug]`, `[Feature]`, `[Docs]`), defaulting to `chore`. Creates `<type>/<issue#>-<slug>` with collision suffixes (`-2`, `-3`, ...) and posts a live status comment on the issue.
-3. **Sandboxed Coding Loop (`runner.kind: adk`, default, or `openrouter` fallback):** Clones into an isolated per-job workspace and runs a Google ADK Go v2 `LoopAgent` (coder -> deterministic non-LLM verifier -> gated AI reviewer with a code-enforced `exit_loop` tool) over OpenRouter Chat Completions, or the legacy single-loop OpenRouter runner when `runner.kind: openrouter` is selected. Uses workspace tools (`read_file`, `write_file`, `list_files`, `search_files`, `run_command`, `git_diff`, `finish`) with path-traversal and `.git` write guards, exact-argv command allowlists, scrubbed environment (zero secrets), and hard limits (`max_steps`, `max_tokens`, `max_cost_usd`, `wall_timeout`). The service layer commits, pushes, and opens the PR with `Closes #<N>`.
+3. **Sandboxed Coding Loop (`runner.kind: adk`, default, or `openrouter` fallback):** Clones into an isolated per-job workspace and runs a Google ADK Go v2 `LoopAgent` (coder -> deterministic non-LLM verifier -> gated AI reviewer with a code-enforced `exit_loop` tool) over any OpenAI-compatible (`chat_completions` or `responses`), OpenRouter (preset), or Anthropic-compatible endpoint configured independently per agent (`llm.coder`, `llm.reviewer`), or the legacy single-loop OpenRouter runner when `runner.kind: openrouter` is selected. Uses workspace tools (`read_file`, `write_file`, `list_files`, `search_files`, `run_command`, `git_diff`, `finish`) with path-traversal and `.git` write guards, exact-argv command allowlists, scrubbed environment (zero secrets), and hard limits (`max_steps`, `max_tokens`, `max_cost_usd`, `wall_timeout`). The service layer commits, pushes, and opens the PR with `Closes #<N>`.
 4. **Strict AI-Then-Human Review Gate:**
    - On `pull_request` (`opened`, `synchronize`, `reopened`), a separate review model reviews the diff, posts a PR review (`APPROVE` or `REQUEST_CHANGES` + inline comments), and reports the `ai-review` check run.
    - Human reviewers (default: `cjbrown822`) are requested **only after** `ai-review` passes.

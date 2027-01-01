@@ -1,0 +1,25 @@
+# OpenRouter preset example (default provider for both agents).
+# Export OPENROUTER_API_KEY or set api_key_file before running.
+llm:
+  coder:
+    provider: "openrouter"
+    base_url: "https://openrouter.ai/api/v1"
+    api_key_env: "OPENROUTER_API_KEY"
+    model: "qwen/qwen3-coder"
+    api_mode: "chat_completions"
+    headers:
+      HTTP-Referer: "https://apexnerdlabs.com"
+      X-Title: "issue-factory"
+  reviewer:
+    provider: "openrouter"
+    base_url: "https://openrouter.ai/api/v1"
+    api_key_env: "OPENROUTER_API_KEY"
+    model: "openai/gpt-4.1-mini"
+    api_mode: "chat_completions"
+  pricing:
+    "openrouter/qwen/qwen3-coder":
+      prompt_per_1m: 0.30
+      completion_per_1m: 1.00
+    "openrouter/openai/gpt-4.1-mini":
+      prompt_per_1m: 0.40
+      completion_per_1m: 1.60

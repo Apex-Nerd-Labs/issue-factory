@@ -29,3 +29,13 @@
   2. **Verifier** (custom non-LLM `agent.New`): deterministically runs configured `allowed_commands` through the sandbox at zero LLM cost and writes pass/fail output into shared loop and session state.
   3. **Reviewer** (`llmagent`, `ModeSingleTurn`): gated by `BeforeAgentCallback` to skip LLM calls when verifier checks are red. Holds a code-enforced `exit_loop` function tool that refuses to set `Actions.Escalate = true` unless the verifier is green AND the reviewer passes `APPROVE`.
 - **Consequences:** Pull requests are only opened once checks pass and the AI reviewer approves. Spend is enforced pre-call via `BeforeModelCallback` using `UsageMetadata` captured in `AfterModelCallback`. Unresolved runs apply `factory:needs-human`, post what remains, and open no PR.
+
+## ADR-009: Per-Agent Generic LLM Providers (`openai`, `openrouter`, `anthropic`) & Fail-Closed Pricing
+
+- **Context:** Operators want to run `issue-factory` against any OpenAI-compatible endpoint (OpenRouter, OpenAI, Ollama, vLLM) or Anthropic-compatible endpoint, and mix different providers for the `coder` and `reviewer` agents while keeping strict cost protection.
+- **Decision:**
+  1. Add per-agent `llm.coder` and `llm.reviewer` configuration (`provider`, `base_url`, `api_key_env`, `api_key_file`, `model`, `api_mode`, `max_tokens`, `headers`) with full backward compatibility for existing `openrouter.*` keys.
+  2. Use ADK Go v2's native `google.golang.org/adk/v2/model/anthropicmodel` (ships in `v2.11.0`, backed by `github.com/anthropics/anthropic-sdk-go`) for `anthropic` providers, and `google.golang.org/adk/v2/model/openaimodel` (supporting both `chat_completions` and `responses` API modes) for `openai` and the `openrouter` preset.
+  3. Enforce **fail-closed pricing**: every configured `provider/model` (and per-repo model override) must have an entry under `llm.pricing` (or legacy `openrouter.model_pricing`). Missing prices fail startup, `config check`, `llm test`, and `ADKRunner` runs with an error naming the missing key. Local models require an explicit `price: 0`.
+  4. Add `issue-factory llm test [--agent coder|reviewer] [--tools]` (Cobra) to smoke-test connectivity, tool calling, TTFT, total latency, usage tokens, and computed cost.
+- **Consequences:** Teams can pair any coding and review models across OpenRouter, OpenAI, Anthropic, or local Ollama without ever risking an unpriced, uncapped run. Note that `anthropicmodel.NewModel` refuses ambient `ANTHROPIC_API_KEY` when a custom `BaseURL` is set, so `BuildADKModel` always passes an explicit credential (or `"local"` placeholder for keyless local endpoints).

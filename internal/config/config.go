@@ -21,6 +21,7 @@ type Config struct {
 	Database   DatabaseConfig   `yaml:"database"`
 	GitHub     GitHubConfig     `yaml:"github"`
 	OpenRouter OpenRouterConfig `yaml:"openrouter"`
+	LLM        LLMConfig        `yaml:"llm"`
 	Runner     RunnerConfig     `yaml:"runner"`
 	Limits     LimitsConfig     `yaml:"limits"`
 	Security   SecurityConfig   `yaml:"security"`
@@ -51,8 +52,38 @@ type GitHubConfig struct {
 }
 
 type ModelPrice struct {
-	PromptPer1M     float64 `yaml:"prompt_per_1m"`
-	CompletionPer1M float64 `yaml:"completion_per_1m"`
+	// Price is an optional shorthand that sets both prompt and completion per-1M USD price (e.g., price: 0 for local models).
+	Price           *float64 `yaml:"price,omitempty"`
+	PromptPer1M     float64  `yaml:"prompt_per_1m"`
+	CompletionPer1M float64  `yaml:"completion_per_1m"`
+}
+
+// Effective returns the resolved prompt and completion per-1M USD prices.
+func (p ModelPrice) Effective() (promptPer1M, completionPer1M float64) {
+	if p.Price != nil && p.PromptPer1M == 0 && p.CompletionPer1M == 0 {
+		return *p.Price, *p.Price
+	}
+	return p.PromptPer1M, p.CompletionPer1M
+}
+
+// AgentLLMConfig configures the provider, endpoint, credentials, and model for a single agent (coder or reviewer).
+type AgentLLMConfig struct {
+	Provider   string            `yaml:"provider"`     // "openrouter" (default preset of openai), "openai", or "anthropic"
+	BaseURL    string            `yaml:"base_url"`     // optional custom endpoint URL
+	APIKey     string            `yaml:"api_key"`      // resolved API key (never logged)
+	APIKeyEnv  string            `yaml:"api_key_env"`  // env var name containing API key
+	APIKeyFile string            `yaml:"api_key_file"` // file containing API key
+	Model      string            `yaml:"model"`        // model ID
+	APIMode    string            `yaml:"api_mode"`     // openai/openrouter: "chat_completions" (default) | "responses"
+	MaxTokens  int               `yaml:"max_tokens"`   // optional max output tokens (used by anthropicmodel)
+	Headers    map[string]string `yaml:"headers"`      // optional extra HTTP headers
+}
+
+// LLMConfig configures per-agent providers and per-provider+model pricing.
+type LLMConfig struct {
+	Coder    AgentLLMConfig        `yaml:"coder"`
+	Reviewer AgentLLMConfig        `yaml:"reviewer"`
+	Pricing  map[string]ModelPrice `yaml:"pricing"`
 }
 
 type OpenRouterConfig struct {
@@ -156,6 +187,12 @@ func DefaultConfig() *Config {
 				"anthropic/claude-sonnet-4.5": {PromptPer1M: 3.00, CompletionPer1M: 15.00},
 				"openai/gpt-4.1-mini":         {PromptPer1M: 0.40, CompletionPer1M: 1.60},
 				"qwen/qwen3-coder":            {PromptPer1M: 0.30, CompletionPer1M: 1.00},
+			},
+		},
+		LLM: LLMConfig{
+			Pricing: map[string]ModelPrice{
+				"openrouter/qwen/qwen3-coder":    {PromptPer1M: 0.30, CompletionPer1M: 1.00},
+				"openrouter/openai/gpt-4.1-mini": {PromptPer1M: 0.40, CompletionPer1M: 1.60},
 			},
 		},
 		Runner: RunnerConfig{
@@ -334,6 +371,12 @@ func (c *Config) ResolveSecretFiles() error {
 		}
 		c.OpenRouter.APIKey = strings.TrimSpace(string(b))
 	}
+	if err := resolveAgentKey(&c.LLM.Coder, "llm.coder"); err != nil {
+		return err
+	}
+	if err := resolveAgentKey(&c.LLM.Reviewer, "llm.reviewer"); err != nil {
+		return err
+	}
 	return nil
 }
 
@@ -354,8 +397,8 @@ func (c *Config) Validate() error {
 	if c.GitHub.WebhookSecret == "" {
 		return errors.New("github.webhook_secret (or webhook_secret_file) is required")
 	}
-	if c.OpenRouter.APIKey == "" {
-		return errors.New("openrouter.api_key (or OPENROUTER_API_KEY) is required")
+	if err := c.validateLLM(); err != nil {
+		return err
 	}
 	c.Runner.Kind = strings.ToLower(strings.TrimSpace(c.Runner.Kind))
 	if c.Runner.Kind == "" {
@@ -450,4 +493,215 @@ func IsUserAllowed(login string, allowlist []string) bool {
 		}
 	}
 	return false
+}
+
+const (
+	ProviderOpenRouter = "openrouter"
+	ProviderOpenAI     = "openai"
+	ProviderAnthropic  = "anthropic"
+
+	APIModeChatCompletions = "chat_completions"
+	APIModeResponses       = "responses"
+
+	DefaultOpenRouterBaseURL = "https://openrouter.ai/api/v1"
+	DefaultOpenAIBaseURL     = "https://api.openai.com/v1"
+	DefaultAnthropicBaseURL  = "https://api.anthropic.com"
+)
+
+func resolveAgentKey(a *AgentLLMConfig, label string) error {
+	if a.APIKey == "" && strings.TrimSpace(a.APIKeyEnv) != "" {
+		a.APIKey = strings.TrimSpace(os.Getenv(strings.TrimSpace(a.APIKeyEnv)))
+	}
+	if a.APIKey == "" && strings.TrimSpace(a.APIKeyFile) != "" {
+		b, err := os.ReadFile(strings.TrimSpace(a.APIKeyFile))
+		if err != nil {
+			return fmt.Errorf("read %s.api_key_file: %w", label, err)
+		}
+		a.APIKey = strings.TrimSpace(string(b))
+	}
+	return nil
+}
+
+// EffectiveCoderLLM returns the resolved AgentLLMConfig for the coder agent,
+// falling back to legacy openrouter.* settings when llm.coder fields are omitted.
+func (c *Config) EffectiveCoderLLM(r *RepoConfig) AgentLLMConfig {
+	return c.resolveAgentLLM(c.LLM.Coder, c.EffectiveCodingModel(r))
+}
+
+// EffectiveReviewerLLM returns the resolved AgentLLMConfig for the reviewer agent,
+// falling back to legacy openrouter.* settings when llm.reviewer fields are omitted.
+func (c *Config) EffectiveReviewerLLM(r *RepoConfig) AgentLLMConfig {
+	return c.resolveAgentLLM(c.LLM.Reviewer, c.EffectiveReviewModel(r))
+}
+
+func (c *Config) resolveAgentLLM(in AgentLLMConfig, fallbackModel string) AgentLLMConfig {
+	out := in
+	out.Provider = strings.ToLower(strings.TrimSpace(out.Provider))
+	if out.Provider == "" {
+		out.Provider = ProviderOpenRouter
+	}
+	if strings.TrimSpace(out.Model) == "" {
+		out.Model = fallbackModel
+	}
+	out.BaseURL = strings.TrimSpace(out.BaseURL)
+	if out.BaseURL == "" {
+		switch out.Provider {
+		case ProviderOpenRouter:
+			if strings.TrimSpace(c.OpenRouter.BaseURL) != "" {
+				out.BaseURL = strings.TrimSpace(c.OpenRouter.BaseURL)
+			} else {
+				out.BaseURL = DefaultOpenRouterBaseURL
+			}
+		case ProviderOpenAI:
+			out.BaseURL = DefaultOpenAIBaseURL
+		case ProviderAnthropic:
+			out.BaseURL = DefaultAnthropicBaseURL
+		}
+	}
+	if out.APIKey == "" && strings.TrimSpace(out.APIKeyEnv) != "" {
+		out.APIKey = strings.TrimSpace(os.Getenv(strings.TrimSpace(out.APIKeyEnv)))
+	}
+	if out.APIKey == "" {
+		switch out.Provider {
+		case ProviderOpenRouter:
+			out.APIKey = c.OpenRouter.APIKey
+		case ProviderOpenAI:
+			if isHostedEndpoint(out.Provider, out.BaseURL) {
+				out.APIKey = strings.TrimSpace(os.Getenv("OPENAI_API_KEY"))
+			}
+		case ProviderAnthropic:
+			if isHostedEndpoint(out.Provider, out.BaseURL) {
+				out.APIKey = strings.TrimSpace(os.Getenv("ANTHROPIC_API_KEY"))
+			}
+		}
+	}
+	out.APIMode = strings.ToLower(strings.TrimSpace(out.APIMode))
+	if out.APIMode == "" && (out.Provider == ProviderOpenRouter || out.Provider == ProviderOpenAI) {
+		out.APIMode = APIModeChatCompletions
+	}
+	return out
+}
+
+func isHostedEndpoint(provider, baseURL string) bool {
+	u := strings.TrimRight(strings.ToLower(strings.TrimSpace(baseURL)), "/")
+	switch provider {
+	case ProviderOpenRouter:
+		return u == "" || u == strings.TrimRight(DefaultOpenRouterBaseURL, "/")
+	case ProviderOpenAI:
+		return u == "" || u == strings.TrimRight(DefaultOpenAIBaseURL, "/")
+	case ProviderAnthropic:
+		return u == "" || u == strings.TrimRight(DefaultAnthropicBaseURL, "/")
+	default:
+		return false
+	}
+}
+
+// PricingKey returns the canonical "<provider>/<model>" key used in llm.pricing.
+func PricingKey(provider, modelName string) string {
+	return strings.ToLower(strings.TrimSpace(provider)) + "/" + strings.TrimSpace(modelName)
+}
+
+// LookupModelPrice finds the configured price for provider+model.
+// Checks llm.pricing["<provider>/<model>"], llm.pricing["<model>"], then openrouter.model_pricing["<model>"].
+func (c *Config) LookupModelPrice(provider, modelName string) (ModelPrice, bool) {
+	key := PricingKey(provider, modelName)
+	if p, ok := c.LLM.Pricing[key]; ok {
+		return p, true
+	}
+	if p, ok := c.LLM.Pricing[modelName]; ok {
+		return p, true
+	}
+	if p, ok := c.OpenRouter.ModelPricing[modelName]; ok {
+		return p, true
+	}
+	return ModelPrice{}, false
+}
+
+// EffectivePricingMap returns a merged map of all configured prices (both <provider>/<model> and bare <model>).
+func (c *Config) EffectivePricingMap() map[string]ModelPrice {
+	out := make(map[string]ModelPrice, len(c.OpenRouter.ModelPricing)+len(c.LLM.Pricing))
+	for k, v := range c.OpenRouter.ModelPricing {
+		out[k] = v
+	}
+	for k, v := range c.LLM.Pricing {
+		out[k] = v
+	}
+	return out
+}
+
+func (c *Config) validateLLM() error {
+	for k, p := range c.LLM.Pricing {
+		pp, cp := p.Effective()
+		if pp < 0 || cp < 0 {
+			return fmt.Errorf("llm.pricing[%q] cannot have negative prices", k)
+		}
+	}
+	for k, p := range c.OpenRouter.ModelPricing {
+		pp, cp := p.Effective()
+		if pp < 0 || cp < 0 {
+			return fmt.Errorf("openrouter.model_pricing[%q] cannot have negative prices", k)
+		}
+	}
+
+	coder := c.EffectiveCoderLLM(nil)
+	reviewer := c.EffectiveReviewerLLM(nil)
+
+	for _, pair := range []struct {
+		name string
+		cfg  AgentLLMConfig
+	}{
+		{"coder", coder},
+		{"reviewer", reviewer},
+	} {
+		if err := c.ValidateAgentLLM(pair.name, pair.cfg); err != nil {
+			return err
+		}
+	}
+
+	// Also check per-repo model overrides so we fail closed at startup / config check.
+	for _, r := range c.Repos {
+		rCopy := r
+		if r.CodingModel != "" {
+			cc := c.EffectiveCoderLLM(&rCopy)
+			if err := c.ValidateAgentLLM("repo "+r.Name+" coder", cc); err != nil {
+				return err
+			}
+		}
+		if r.ReviewModel != "" {
+			rc := c.EffectiveReviewerLLM(&rCopy)
+			if err := c.ValidateAgentLLM("repo "+r.Name+" reviewer", rc); err != nil {
+				return err
+			}
+		}
+	}
+
+	if strings.EqualFold(strings.TrimSpace(c.Runner.Kind), "openrouter") && c.OpenRouter.APIKey == "" {
+		return errors.New("openrouter.api_key (or OPENROUTER_API_KEY) is required when runner.kind is openrouter")
+	}
+	return nil
+}
+
+func (c *Config) ValidateAgentLLM(name string, a AgentLLMConfig) error {
+	switch a.Provider {
+	case ProviderOpenRouter, ProviderOpenAI, ProviderAnthropic:
+	default:
+		return fmt.Errorf("llm.%s.provider must be 'openrouter', 'openai', or 'anthropic' (got %q)", name, a.Provider)
+	}
+	if strings.TrimSpace(a.Model) == "" {
+		return fmt.Errorf("llm.%s.model is required", name)
+	}
+	if a.Provider == ProviderOpenRouter || a.Provider == ProviderOpenAI {
+		switch a.APIMode {
+		case "", APIModeChatCompletions, APIModeResponses:
+		default:
+			return fmt.Errorf("llm.%s.api_mode must be 'chat_completions' or 'responses' (got %q)", name, a.APIMode)
+		}
+	}
+	if isHostedEndpoint(a.Provider, a.BaseURL) && strings.TrimSpace(a.APIKey) == "" {
+		return fmt.Errorf("API key is required for %s (%s at %s); set api_key_env, api_key_file, or provider env var", name, a.Provider, a.BaseURL)
+	}
+	if _, ok := c.LookupModelPrice(a.Provider, a.Model); !ok {
+		return fmt.Errorf("missing model pricing for %s: add %q under llm.pricing (use price: 0 for local/free models)", name, PricingKey(a.Provider, a.Model))
+	}
+	return nil
 }

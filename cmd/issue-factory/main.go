@@ -50,7 +50,7 @@ func newRootCmd() *cobra.Command {
 	root.PersistentFlags().String("review-model", "", "OpenRouter review model (overrides config/env)")
 	root.PersistentFlags().String("runner", "", "agent runner kind: adk or openrouter (overrides config/env)")
 
-	root.AddCommand(newServeCmd(), newConfigCmd(), newJobsCmd(), newVersionCmd())
+	root.AddCommand(newServeCmd(), newConfigCmd(), newJobsCmd(), newLLMCmd(), newVersionCmd())
 	return root
 }
 
@@ -168,8 +168,10 @@ func newConfigCmd() *cobra.Command {
 			fmt.Printf("  listen_addr:         %s\n", cfg.Server.ListenAddr)
 			fmt.Printf("  metrics_listen_addr: %s\n", cfg.Server.MetricsListenAddr)
 			fmt.Printf("  database:            %s\n", cfg.Database.Path)
-			fmt.Printf("  coding_model:        %s\n", cfg.OpenRouter.CodingModel)
-			fmt.Printf("  review_model:        %s\n", cfg.OpenRouter.ReviewModel)
+			coder := cfg.EffectiveCoderLLM(nil)
+			reviewer := cfg.EffectiveReviewerLLM(nil)
+			fmt.Printf("  coder_llm:           %s/%s (%s)\n", coder.Provider, coder.Model, coder.BaseURL)
+			fmt.Printf("  reviewer_llm:        %s/%s (%s)\n", reviewer.Provider, reviewer.Model, reviewer.BaseURL)
 			fmt.Printf("  trigger_label:       %s (users: %v)\n", cfg.Security.TriggerLabel, cfg.Security.TriggerLabelUsers)
 			fmt.Printf("  repos:               %d configured\n", len(cfg.Repos))
 			return nil
